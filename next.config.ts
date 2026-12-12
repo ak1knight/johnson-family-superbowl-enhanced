@@ -4,17 +4,6 @@ const nextConfig: NextConfig = {
   // Configure external packages for server components
   serverExternalPackages: ["@aws-sdk/client-dynamodb", "@aws-sdk/lib-dynamodb"],
   
-  // Configure image optimization for Amplify
-  images: {
-    unoptimized: false,
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**",
-      },
-    ],
-  },
-  
   // Configure headers for better performance
   async headers() {
     return [
