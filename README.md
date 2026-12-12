@@ -4,14 +4,16 @@ A Next.js web application for managing a family Super Bowl betting pool with his
 
 ## Project Overview
 
-The **Johnson Family Super Bowl Enhanced** application allows family members to submit predictions for Super Bowl games and tracks scores across multiple years (2020-2025). Users can place bets on prop questions, predict team scores, and compete for the best overall predictions.
+The **Johnson Family Super Bowl Enhanced** application allows family members to submit predictions for Super Bowl games and tracks scores across multiple years (2020-2026). Users can place bets on prop questions, predict team scores, and compete for the best overall predictions.
+
+See [release 1 implementation and rehearsal](docs/release-1.md) for season configuration, archive review, settlement rules, and local tests. Entries stay closed until an approved season window is configured.
 
 ## Key Features
 
 - **Entry Form**: Submit predictions for Super Bowl prop bets, team scores, and tiebreakers
 - **Big Board**: View all entries and scoring results in an organized table format
 - **Prop Bet Board**: Track specific prop bet results and winners
-- **Multi-year Support**: Access historical data from Super Bowls 2020-2025
+- **Multi-year Support**: Access historical data from Super Bowls 2020-2026
 - **AWS Integration**: Secure data storage using DynamoDB with AWS SDK
 - **Responsive Design**: Mobile-friendly interface built with Tailwind CSS and DaisyUI
 
@@ -27,7 +29,7 @@ The **Johnson Family Super Bowl Enhanced** application allows family members to 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 18+ installed
+- Node.js 20 installed (matches CI)
 - AWS account with configured credentials
 - AWS CLI installed and configured: `aws configure`
 
@@ -41,7 +43,7 @@ cd johnson-family-superbowl-enhanced
 
 2. Install dependencies:
 ```bash
-npm install
+npm ci
 ```
 
 3. Copy environment variables:

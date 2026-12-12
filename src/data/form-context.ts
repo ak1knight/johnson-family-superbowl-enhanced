@@ -150,6 +150,9 @@ export class FormStore {
         const tiebreakerError = this.validateTiebreakers();
         if (tiebreakerError) errors.tiebreakers = tiebreakerError;
 
+        if (this.team1Yards == null) errors.team1Yards = 'Enter yards for Team 1.';
+        if (this.team2Yards == null) errors.team2Yards = 'Enter yards for Team 2.';
+
         // Validate questions
         questions.forEach((q, index) => {
             const questionError = this.validateQuestion(index, q.question);
@@ -189,7 +192,7 @@ export class FormStore {
         this.tiebreakers[quarterIndex] = value;
     }
 
-    setTeamYards(teamIndex: 0 | 1, yards: number) {
+    setTeamYards(teamIndex: 0 | 1, yards: number | undefined) {
         if (teamIndex === TEAM_INDEX.HOME) {
             this.team1Yards = yards;
         } else {

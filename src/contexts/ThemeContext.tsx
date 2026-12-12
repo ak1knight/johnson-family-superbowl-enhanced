@@ -46,10 +46,10 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   // Load theme from localStorage on mount - with SSR check
   useEffect(() => {
     if (isClient && typeof window !== 'undefined') {
-      const savedTheme = localStorage.getItem('selected-theme');
-      if (savedTheme) {
-        setThemeState(savedTheme);
-      }
+      try {
+        const savedTheme = localStorage.getItem('selected-theme');
+        if (savedTheme) setThemeState(savedTheme);
+      } catch { /* Storage can be unavailable in private or restricted browsers. */ }
       setIsLoaded(true);
     }
   }, [isClient]);
@@ -59,7 +59,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     if (newTheme !== theme && isClient && typeof window !== 'undefined') {
       setIsTransitioning(true);
       setThemeState(newTheme);
-      localStorage.setItem('selected-theme', newTheme);
+      try { localStorage.setItem('selected-theme', newTheme); } catch { /* Theme still works for this visit. */ }
       
       // Add smooth transition to document
       document.documentElement.style.transition = 'all 0.3s ease-in-out';

@@ -1,20 +1,13 @@
-import data from '../../../../data'
+import data from '../../../../data';
+import { parseSeasonYear } from '../../../../data/seasons';
 
-async function GET(req: Request, { params }: { params: Promise<{ year: string }> }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ year: string }> }) {
+    const year = parseSeasonYear((await params).year);
+    if (!year) return Response.json({ error: 'Invalid year parameter' }, { status: 400 });
     try {
-        console.log('/api/winningentry HIT!');
-        const year = parseInt((await params).year);
-        if (isNaN(year)) {
-            return Response.json({ error: "Invalid year parameter" }, { status: 400 });
-        }
-        const r = await data.getWinningEntry(year);
-        return Response.json(r);
-    } catch (error) {
-        console.error("Error getting winning entry:", error);
-        return Response.json({ error: error instanceof Error ? error.message : "Unknown error" }, { status: 500 });
+        const result = await data.getWinningEntry(year);
+        return Response.json(result ?? null, { headers: { 'Cache-Control': 'no-store' } });
+    } catch {
+        return Response.json({ error: 'Unable to read results. Please retry.' }, { status: 503 });
     }
-};
-
-export {
-    GET
-};
+}

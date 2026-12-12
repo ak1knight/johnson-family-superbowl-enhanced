@@ -209,7 +209,7 @@ function makeRequest(hostname, port, path, data) {
                     } else {
                         reject(new Error(`HTTP ${res.statusCode}: ${parsed.error || responseData}`));
                     }
-                } catch (e) {
+                } catch {
                     if (res.statusCode >= 200 && res.statusCode < 300) {
                         resolve(responseData);
                     } else {

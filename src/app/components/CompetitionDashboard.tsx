@@ -1,235 +1,92 @@
-'use client'
+'use client';
 
-import React, { useState, useCallback, useMemo } from 'react';
-import BigBoardHero from '../components/BigBoardHero';
-import EnhancedBigBoardTable from '../components/EnhancedBigBoardTable';
-import EnhancedPropBetTable from '../components/EnhancedPropBetTable';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { getSeason, parseSeasonYear, seasons, type Season } from '../../data/seasons';
+import { loadSnapshot } from '../../data/board-loader';
+import type { Snapshot } from '../../data/scoring';
+import BigBoardHero from './BigBoardHero';
+import EnhancedBigBoardTable from './EnhancedBigBoardTable';
+import EnhancedPropBetTable from './EnhancedPropBetTable';
+import MyPicksCard from './MyPicksCard';
 
-type ViewType = 'scores' | 'props' | 'combined';
+const pinKey = (year: number) => `johnson:my-picks:${year}`;
 
-const CompetitionDashboard = () => {
-    const [year, setYear] = useState(2026);
-    const [activeView, setActiveView] = useState<ViewType>('scores');
-    const [totalEntries, setTotalEntries] = useState<number>(0);
-    
-    const availableYears = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
+export default function CompetitionDashboard() {
+    const query = useSearchParams();
+    const year = parseSeasonYear(query.get('year')) ?? seasons[seasons.length - 1].year;
+    const season = getSeason(year)!;
+    return <YearBoard key={year} season={season} entryQuery={query.get('entry')} invalidYear={query.get('year') !== null && parseSeasonYear(query.get('year')) === undefined} />;
+}
 
-    const handleEntriesLoad = useCallback((count: number) => {
-        setTotalEntries(count);
-    }, []);
+function subscribeToPins(callback: () => void) {
+    window.addEventListener('storage', callback);
+    window.addEventListener('johnson-pin', callback);
+    return () => { window.removeEventListener('storage', callback); window.removeEventListener('johnson-pin', callback); };
+}
 
-    const handleYearChange = useCallback((newYear: number) => {
-        setYear(newYear);
-        setTotalEntries(0); // Reset count when year changes
-    }, []);
+function YearBoard({ season, entryQuery, invalidYear }: { season: Season; entryQuery: string | null; invalidYear: boolean }) {
+    const year = season.year;
+    const router = useRouter();
+    const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+    const [error, setError] = useState('');
+    const [retry, setRetry] = useState(0);
+    const [view, setView] = useState<'scores' | 'props'>('scores');
+    const pin = useSyncExternalStore(subscribeToPins, () => {
+        try { return localStorage.getItem(pinKey(year)) ?? ''; }
+        catch { return ''; }
+    }, () => '');
+    const [pinMessage, setPinMessage] = useState('');
 
-    const viewTabs = useMemo(() => [
-        {
-            id: 'scores' as const,
-            label: 'Scores',
-            icon: '🏈',
-            description: 'Quarter-by-quarter scoring results'
-        },
-        {
-            id: 'props' as const,
-            label: 'Prop Bets',
-            icon: '🎯',
-            description: 'Proposition bet outcomes'
-        }
-    ], []);
+    useEffect(() => {
+        const controller = new AbortController();
+        loadSnapshot(season, controller.signal).then(data => {
+            if (!controller.signal.aborted) setSnapshot(data);
+        }).catch(error => {
+            if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Unable to load the board.');
+        });
+        return () => controller.abort();
+    }, [season, retry]);
 
-    const renderActiveView = () => {
-        switch (activeView) {
-            case 'scores':
-                return <EnhancedBigBoardTable year={year} onEntriesLoad={handleEntriesLoad} />;
-            case 'props':
-                return <EnhancedPropBetTable year={year} onEntriesLoad={handleEntriesLoad} />;
-            case 'combined':
-                return (
-                    <div className="space-y-8">
-                        <div className="card bg-info/10 border border-info/20">
-                            <div className="card-body">
-                                <div className="flex items-center gap-3">
-                                    <span className="text-3xl">🚧</span>
-                                    <div>
-                                        <h3 className="text-xl font-semibold text-info">Combined Rankings Coming Soon!</h3>
-                                        <p className="text-info/80">We're working on a unified scoring system that combines both score predictions and prop bet performance.</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        {/* Preview of both tables */}
-                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-                            <div className="space-y-4">
-                                <h4 className="text-lg font-semibold text-base-content flex items-center gap-2">
-                                    <span>🏈</span> Score Predictions Preview
-                                </h4>
-                                <EnhancedBigBoardTable year={year} onEntriesLoad={handleEntriesLoad} />
-                            </div>
-                            
-                            <div className="space-y-4">
-                                <h4 className="text-lg font-semibold text-base-content flex items-center gap-2">
-                                    <span>🎯</span> Prop Bets Preview
-                                </h4>
-                                <EnhancedPropBetTable year={year} onEntriesLoad={handleEntriesLoad} />
-                            </div>
-                        </div>
-                    </div>
-                );
-            default:
-                return <EnhancedBigBoardTable year={year} onEntriesLoad={handleEntriesLoad} />;
-        }
+    const current = snapshot?.year === year ? snapshot : null;
+    const selectedId = entryQuery ?? pin;
+    const selected = current?.entries.find(entry => String(entry.id) === selectedId);
+    const selectEntry = (id: string) => {
+        // An explicit empty selector suppresses a saved pin across reloads.
+        router.replace(`/big_board?year=${year}&entry=${encodeURIComponent(id)}`, { scroll: false });
+    };
+    const togglePin = () => {
+        if (!selected) return;
+        try {
+            if (pin === String(selected.id)) {
+                localStorage.removeItem(pinKey(year));
+                setPinMessage('Pin removed from this device.');
+            } else {
+                localStorage.setItem(pinKey(year), String(selected.id));
+                setPinMessage('Pinned on this device for this season.');
+            }
+            window.dispatchEvent(new Event('johnson-pin'));
+        } catch { setPinMessage('This browser can’t save a pin. Bookmark the entry link instead.'); }
     };
 
-    return (
-        <div className="min-h-screen bg-gradient-to-br from-neutral via-base-100 to-neutral/50">
-            {/* Enhanced Hero Section */}
-            <BigBoardHero 
-                selectedYear={year}
-                onYearChange={handleYearChange}
-                availableYears={availableYears}
-                totalEntries={totalEntries}
-            />
-
-            {/* Main Content Container */}
-            <div className="container mx-auto px-4 py-8">
-                <div className="max-w-7xl mx-auto space-y-8">
-                    <div className="tabs tabs-boxed bg-base-200/50 p-2 rounded-2xl items-center">
-                        {viewTabs.map((tab) => (
-                            <button
-                                key={tab.id}
-                                onClick={() => setActiveView(tab.id)}
-                                className={`
-                                    tab h-full flex-1 transition-all duration-200 rounded-xl pb-2
-                                    ${activeView === tab.id 
-                                        ? 'tab-active bg-primary text-primary-content shadow-lg' 
-                                        : 'hover:bg-base-300/50 hover:scale-102'
-                                    }
-                                `}
-                            >
-                                <div className="flex items-center gap-3">
-                                    <span className="text-xl">{tab.icon}</span>
-                                    <div className="hidden md:block text-left">
-                                        <div className="font-semibold">{tab.label}</div>
-                                        <div className="text-xs opacity-70">{tab.description}</div>
-                                    </div>
-                                    <div className="md:hidden font-semibold">{tab.label}</div>
-                                </div>
-                            </button>
-                        ))}
+    return <main className="board-shell min-h-screen px-4 py-6">
+        <div className="mx-auto min-w-0 max-w-7xl space-y-5">
+            <BigBoardHero season={season} availableYears={seasons.map(s => s.year)} totalEntries={current?.entries.length}
+                onYearChange={next => router.push(`/big_board?year=${next}`, { scroll: false })} />
+            {invalidYear && <p role="status">That season isn’t available. Showing {year}.</p>}
+            {error ? <div className="board-panel space-y-3" role="alert"><p>{error}</p><button className="board-button" onClick={() => { setError(''); setSnapshot(null); setRetry(r => r + 1); }}>Retry loading board</button></div> : !current ? <p role="status">Loading {year} picks and results…</p> : <>
+                {selectedId && !selected && <p role="status">That entry isn’t on the {year} board. Choose another entry below.</p>}
+                <MyPicksCard season={season} snapshot={current} selected={selected} onSelect={selectEntry}
+                    pinned={Boolean(selected && pin === String(selected.id))} onPin={togglePin} pinMessage={pinMessage} />
+                {current.needsReview ? <p className="board-notice" role="status">Archive results are awaiting host review. Unreviewed categories are Pending; saved predictions remain visible.</p> : current.results === null || current.settled.length === 0 ? <p className="board-notice" role="status">Results pending. Picks are saved; no outcomes have been confirmed yet.</p> : null}
+                {current.entries.length === 0 ? <p className="board-panel">No entries for {year} yet. Try another season.</p> : <>
+                    <div className="flex gap-3" role="group" aria-label="Board view">
+                        <button className="board-button flex-1" aria-pressed={view === 'scores'} onClick={() => setView('scores')}>Scores</button>
+                        <button className="board-button flex-1" aria-pressed={view === 'props'} onClick={() => setView('props')}>Prop Bets</button>
                     </div>
-
-                    {/* Active View Content */}
-                    <div className="animate-fade-in">
-                        {renderActiveView()}
-                    </div>
-
-                    {/* Competition Statistics */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {/* Competition Overview */}
-                        <div className="card bg-base-100/80 backdrop-blur-sm shadow-lg border border-base-300/50">
-                            <div className="card-body">
-                                <h3 className="card-title text-lg">📊 Competition Overview</h3>
-                                <div className="space-y-3 text-sm">
-                                    <div className="flex justify-between items-center">
-                                        <span>Current Year:</span>
-                                        <div className="badge badge-primary font-semibold">{year}</div>
-                                    </div>
-                                    <div className="flex justify-between items-center">
-                                        <span>Total Participants:</span>
-                                        <div className="badge badge-secondary font-semibold">{totalEntries}</div>
-                                    </div>
-                                    <div className="flex justify-between items-center">
-                                        <span>Active View:</span>
-                                        <div className="badge badge-accent font-semibold">
-                                            {viewTabs.find(tab => tab.id === activeView)?.label}
-                                        </div>
-                                    </div>
-                                    <div className="flex justify-between items-center">
-                                        <span>Historical Years:</span>
-                                        <div className="badge badge-info font-semibold">{availableYears.length}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Quick Actions */}
-                        <div className="card bg-base-100/80 backdrop-blur-sm shadow-lg border border-base-300/50">
-                            <div className="card-body">
-                                <h3 className="card-title text-lg">⚡ Quick Actions</h3>
-                                <div className="space-y-3">
-                                    <button 
-                                        className="btn btn-primary btn-sm w-full"
-                                        onClick={() => window.location.href = '/'}
-                                    >
-                                        📝 Submit New Entry
-                                    </button>
-                                    <button 
-                                        className="btn btn-secondary btn-sm w-full"
-                                        onClick={() => setYear(Math.max(...availableYears))}
-                                    >
-                                        🆕 Latest Year ({Math.max(...availableYears)})
-                                    </button>
-                                    <button 
-                                        className="btn btn-outline btn-sm w-full"
-                                        onClick={() => {
-                                            const currentIndex = availableYears.indexOf(year);
-                                            const nextYear = availableYears[(currentIndex + 1) % availableYears.length];
-                                            setYear(nextYear);
-                                        }}
-                                    >
-                                        🔄 Next Year
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* View Guide */}
-                        <div className="card bg-base-100/80 backdrop-blur-sm shadow-lg border border-base-300/50">
-                            <div className="card-body">
-                                <h3 className="card-title text-lg">📋 View Guide</h3>
-                                <div className="space-y-2 text-sm">
-                                    <div className="flex items-center gap-2">
-                                        <span className="w-4 h-4 bg-gradient-to-r from-yellow-400 to-yellow-500 rounded"></span>
-                                        <span>1st Place Winner</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="w-4 h-4 bg-success rounded"></span>
-                                        <span>Perfect Match</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="w-4 h-4 bg-primary rounded"></span>
-                                        <span>High Scorer</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="w-4 h-4 bg-warning rounded"></span>
-                                        <span>Close Call</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Custom animations */}
-            <style jsx>{`
-                @keyframes fade-in {
-                    from { opacity: 0; transform: translateY(20px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-                
-                .animate-fade-in {
-                    animation: fade-in 0.6s ease-out;
-                }
-                
-                .hover\\:scale-102:hover {
-                    transform: scale(1.02);
-                }
-            `}</style>
+                    {view === 'scores' ? <EnhancedBigBoardTable season={season} snapshot={current} /> : <EnhancedPropBetTable season={season} snapshot={current} />}
+                </>}
+            </>}
         </div>
-    );
-};
-
-export default CompetitionDashboard;
+    </main>;
+}

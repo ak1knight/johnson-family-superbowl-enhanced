@@ -1,5 +1,8 @@
+import { randomInt } from 'node:crypto';
+import { getSeason } from './seasons';
+import { createUniqueEntry, readAllEntries } from './entry-storage';
 import { DynamoDBClient, DynamoDBClientConfig } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocument, GetCommand, PutCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocument, GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 
 // Constants for database configuration
 const DYNAMODB_REGION = "us-west-1";
@@ -61,8 +64,8 @@ const calculateWinningEntryId = (year: number): string => {
 
 // Helper function to validate year
 const validateYear = (year: number): void => {
-    if (!year || year < BASE_YEAR || year > new Date().getFullYear() + 1) {
-        throw new Error(`Invalid year: ${year}. Must be between ${BASE_YEAR} and ${new Date().getFullYear() + 1}`);
+    if (!getSeason(year)) {
+        throw new Error(`Unsupported season: ${year}`);
     }
 };
 
@@ -79,16 +82,7 @@ const apiCalls = {
             validateYear(year);
             
             const client = await getDynamoDBClientAsync();
-            const { Items = [] } = await client
-                .send(new ScanCommand({
-                    TableName: SUPERBOWL_ENTRIES_TABLE,
-                    FilterExpression: "yearKey = :y",
-                    ExpressionAttributeValues: {
-                        ":y": year
-                    }
-                }));
-
-            return Items;
+            return readAllEntries(client, SUPERBOWL_ENTRIES_TABLE, year);
         } catch (error) {
             console.error(`Error reading entries for year ${year}:`, error);
             throw new Error(`Failed to read entries for year ${year}: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -138,32 +132,11 @@ const apiCalls = {
             throw new Error(`Failed to update entry ${entryId}: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
     },
-    createEntry: async (entry: Record<string, unknown>, year: number = new Date().getFullYear()) => {
-        try {
-            validateYear(year);
-            
-            if (!entry || Object.keys(entry).length === 0) {
-                throw new Error('Entry data is required');
-            }
-
-            const entryId = Date.now();
-            const client = await getDynamoDBClientAsync();
-            await client.send(new PutCommand({
-                TableName: SUPERBOWL_ENTRIES_TABLE,
-                Item: {
-                    id: entryId,
-                    yearKey: year,
-                    entry,
-                    createdAt: new Date().toISOString(),
-                    updatedAt: new Date().toISOString()
-                }
-            }));
-
-            return entryId;
-        } catch (error) {
-            console.error("Error creating entry for year %s:", year, error);
-            throw new Error(`Failed to create entry for year ${year}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
+    createEntry: async (entry: Record<string, unknown>, year: number) => {
+        validateYear(year);
+        const client = await getDynamoDBClientAsync();
+        return createUniqueEntry(client, SUPERBOWL_ENTRIES_TABLE, entry, year,
+            () => Date.now() * 1000 + randomInt(1000));
     },
     createWinningEntry: async (entry: Record<string, unknown>, year: number) => {
         try {

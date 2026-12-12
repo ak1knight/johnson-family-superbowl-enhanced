@@ -1,56 +1,12 @@
-import React from 'react'
-import Link from 'next/link'
+import Link from 'next/link';
+import NFLThemeDropdown from './NFLThemeDropdown';
 
-const Nav = () => {
-    return <div className="navbar bg-secondary text-primary">
-        <div className="navbar-start">
-            <div className="dropdown">
-                <div tabIndex={0} role="button" className="btn btn-ghost lg:hidden">
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-5 w-5"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M4 6h16M4 12h8m-8 6h16" />
-                    </svg>
-                </div>
-                <ul
-                    tabIndex={0}
-                    className="menu menu-sm dropdown-content bg-base-100 rounded-box z-[50] mt-3 w-52 p-2 shadow">
-                    <li>
-                    <Link href="/" className="nav-link">
-                        Entry Form <span className="sr-only">(current)</span>                     
-                    </Link>
-                </li>
-                <li className={`nav-item`}>
-                    <Link href="/big_board" className="nav-link">
-                        Charlie's Big Board
-                    </Link>
-                </li>
-                </ul>
-            </div>
-            <a className="btn btn-ghost text-lg md:text-xl">Johnson Family Super Bowl Pool</a>
+export default function Nav() {
+    return <nav className="board-nav flex flex-wrap items-center justify-between gap-2 px-4 py-3" aria-label="Main navigation">
+        <Link href="/" className="flex min-h-11 items-center text-sm font-semibold sm:text-lg">Johnson Family Pool</Link>
+        <div className="flex flex-wrap items-center gap-2">
+            <Link href="/big_board" className="board-button">Big Board</Link>
+            <NFLThemeDropdown />
         </div>
-        <div className="navbar-end hidden lg:flex">
-            <ul className="menu menu-horizontal px-1 font-medium">
-                <li>
-                    <Link href="/" className="nav-link">
-                        Entry Form <span className="sr-only">(current)</span>                    
-                    </Link>
-                </li>
-                <li className={`nav-item`}>
-                    <Link href="/big_board" className="nav-link">
-                        Charlie's Big Board
-                    </Link>
-                </li>
-            </ul>
-        </div>
-    </div>
+    </nav>;
 }
-
-export default Nav

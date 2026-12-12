@@ -53,3 +53,7 @@ next-env.d.ts
 amplify-meta.json
 amplify-cloudformation-stack.json
 backend-config.json
+
+# Browser test artifacts
+/test-results/
+/playwright-report/

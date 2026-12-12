@@ -73,12 +73,12 @@ const Scores = observer(React.forwardRef<HTMLDivElement>(function Scores() {
             </div>
             <div className="flex gap-4">
                 <div className="w-1/4 flex items-center">
-                    <h4 className="flex items-center gap-1">{homeTeam.name} {!!homeTeam.icon && <img style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={homeTeam.icon} />}</h4>
+                    <h4 className="flex items-center gap-1">{homeTeam.name} {!!homeTeam.icon && <img alt="" style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={homeTeam.icon} />}</h4>
                 </div>
                 {periodNames.map((q, j) => (
                     <div key={j} className="w-1/4">
                         <input
-                            type="number"
+                            type="number" aria-label={`${homeTeam.name} ${q} score`}
                             value={formStore.team1Scores[j] ?? ''}
                             className="input input-bordered w-full max-w-xs bg-base-200 focus:bg-primary focus:text-primary-content"
                             onChange={(e) => handleScoreChange(TEAM_INDEX.HOME, j, e.target.value)}
@@ -88,12 +88,12 @@ const Scores = observer(React.forwardRef<HTMLDivElement>(function Scores() {
             </div>
             <div className="flex gap-4">
                 <div className="w-1/4 flex items-center">
-                    <h4 className="flex items-center gap-1">{awayTeam.name} {!!awayTeam.icon && <img style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={awayTeam.icon} />}</h4>
+                    <h4 className="flex items-center gap-1">{awayTeam.name} {!!awayTeam.icon && <img alt="" style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={awayTeam.icon} />}</h4>
                 </div>
                 {periodNames.map((q, j) => (
                     <div key={j} className="w-1/4">
                         <input
-                            type="number"
+                            type="number" aria-label={`${awayTeam.name} ${q} score`}
                             value={formStore.team2Scores[j] ?? ''}
                             className="input input-bordered w-full max-w-xs bg-base-200 focus:bg-primary focus:text-primary-content"
                             onChange={(e) => handleScoreChange(TEAM_INDEX.AWAY, j, e.target.value)}
@@ -109,7 +109,7 @@ const Scores = observer(React.forwardRef<HTMLDivElement>(function Scores() {
                     <div key={j} className="w-1/4">
                         {j !== QUARTERS.FINAL && <>
                             <input
-                                type="number"
+                                type="number" aria-label={`${q} tiebreaker`}
                                 value={formStore.tiebreakers[j] ?? ''}
                                 className="input input-bordered input-sm w-full max-w-xs bg-base-200 focus:bg-primary focus:text-primary-content"
                                 onChange={(e) => handleTiebreakerChange(j, e.target.value)}
@@ -134,10 +134,10 @@ const Scores = observer(React.forwardRef<HTMLDivElement>(function Scores() {
                         <div className="flex items-center justify-between">
                             <h5 className="flex items-center gap-2 flex-1">
                                 {homeTeam.name}
-                                {!!homeTeam.icon && <img style={{width:"1.2em", height:"1.2em", verticalAlign: "middle"}} src={homeTeam.icon} />}
+                                {!!homeTeam.icon && <img alt="" style={{width:"1.2em", height:"1.2em", verticalAlign: "middle"}} src={homeTeam.icon} />}
                             </h5>
                             <input
-                                type="number"
+                                type="number" aria-label={`${homeTeam.name} ${q} score`}
                                 value={formStore.team1Scores[j] ?? ''}
                                 className="input input-bordered w-20 bg-base-200 focus:bg-primary focus:text-primary-content"
                                 onChange={(e) => handleScoreChange(TEAM_INDEX.HOME, j, e.target.value)}
@@ -148,10 +148,10 @@ const Scores = observer(React.forwardRef<HTMLDivElement>(function Scores() {
                         <div className="flex items-center justify-between">
                             <h5 className="flex items-center gap-2 flex-1">
                                 {awayTeam.name}
-                                {!!awayTeam.icon && <img style={{width:"1.2em", height:"1.2em", verticalAlign: "middle"}} src={awayTeam.icon} />}
+                                {!!awayTeam.icon && <img alt="" style={{width:"1.2em", height:"1.2em", verticalAlign: "middle"}} src={awayTeam.icon} />}
                             </h5>
                             <input
-                                type="number"
+                                type="number" aria-label={`${awayTeam.name} ${q} score`}
                                 value={formStore.team2Scores[j] ?? ''}
                                 className="input input-bordered w-20 bg-base-200 focus:bg-primary focus:text-primary-content"
                                 onChange={(e) => handleScoreChange(TEAM_INDEX.AWAY, j, e.target.value)}
@@ -164,7 +164,7 @@ const Scores = observer(React.forwardRef<HTMLDivElement>(function Scores() {
                                 <div className="flex items-center justify-between mb-2">
                                     <span className="text-sm font-medium">Tiebreaker</span>
                                     <input
-                                        type="number"
+                                        type="number" aria-label={`${q} tiebreaker`}
                                         value={formStore.tiebreakers[j] ?? ''}
                                         className="input input-bordered input-sm w-20 bg-base-200 focus:bg-primary focus:text-primary-content"
                                         onChange={(e) => handleTiebreakerChange(j, e.target.value)}

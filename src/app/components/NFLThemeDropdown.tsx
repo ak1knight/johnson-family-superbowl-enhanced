@@ -117,10 +117,12 @@ const NFLThemeDropdown = () => {
 
     return (
         <div className="dropdown dropdown-end">
-            <div
-                tabIndex={0}
-                role="button"
-                className="btn bg-secondary/80 backdrop-blur-sm text-primary border-secondary/50 hover:bg-secondary hover:border-secondary transition-all duration-200"
+            <button
+                type="button"
+                aria-label="Choose NFL theme"
+                aria-expanded={isOpen}
+                onKeyDown={e => { if (e.key === 'Escape') setIsOpen(false); }}
+                className="board-button flex items-center gap-2"
                 onClick={() => setIsOpen(!isOpen)}
             >
                 <div className="flex items-center gap-2">
@@ -142,10 +144,10 @@ const NFLThemeDropdown = () => {
                     viewBox="0 0 2048 2048">
                     <path d="M1799 349l242 241-1017 1017L7 590l242-241 775 775 775-775z"></path>
                 </svg>
-            </div>
+            </button>
             
             {isOpen && (
-                <div className="dropdown-content bg-base-100/95 backdrop-blur-md rounded-2xl z-[1] w-80 max-h-96 overflow-hidden border border-base-300/50 shadow-2xl text-base-content animate-fade-in">
+                <div className="dropdown-content bg-base-100/95 backdrop-blur-md rounded-2xl z-[1] w-80 max-w-[calc(100vw-2rem)] max-h-96 overflow-hidden border border-base-300/50 shadow-2xl text-base-content animate-fade-in">
                     {/* Search and Filters */}
                     <div className="p-4 border-b border-base-300/50">
                         <input

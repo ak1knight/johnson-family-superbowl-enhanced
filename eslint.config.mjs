@@ -2,12 +2,12 @@ import globals from "globals";
 import pluginJs from "@eslint/js";
 import tseslint from "typescript-eslint";
 import pluginReact from "eslint-plugin-react";
-import { FlatCompat } from "@eslint/eslintrc";
-
-const compat = new FlatCompat();
+import nextVitals from "eslint-config-next/core-web-vitals";
 
 /** @type {import('eslint').Linter.Config[]} */
-export default [
+const config = [
+  { ignores: [".next/**", ".open-next/**", ".sst/**", "node_modules/**", "test-results/**"] },
+  // Existing compiler diagnostics stay visible while legacy utilities are migrated.
   {files: ["**/*.{js,mjs,cjs,ts,jsx,tsx}"]},
   {languageOptions: {
     globals: {
@@ -20,7 +20,7 @@ export default [
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
   pluginReact.configs.flat.recommended,
-  ...compat.extends("next/core-web-vitals"),
+  ...nextVitals,
   {
     settings: {
       react: {
@@ -34,5 +34,9 @@ export default [
       "@typescript-eslint/no-explicit-any": "warn",
       "react/no-unescaped-entities": "warn"
     }
-  }
+  },
+  { files: ["src/contexts/ThemeContext.tsx", "src/app/components/propbetboardtable.tsx", "src/utils/performance.ts"],
+    rules: { "react-hooks/set-state-in-effect": "warn", "react-hooks/immutability": "warn", "react-hooks/refs": "warn" } },
+  { files: ["scripts/**/*.js"], rules: { "@typescript-eslint/no-require-imports": "off" } }
 ];
+export default config;

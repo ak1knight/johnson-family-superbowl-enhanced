@@ -33,7 +33,7 @@ export class DatabaseService {
     /**
      * Create a new entry
      */
-    static async createEntry(entry: Record<string, unknown>, year?: number): Promise<number> {
+    static async createEntry(entry: Record<string, unknown>, year: number): Promise<number> {
         try {
             return await apiCalls.createEntry(entry, year);
         } catch (error) {

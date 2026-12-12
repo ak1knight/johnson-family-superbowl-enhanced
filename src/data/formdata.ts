@@ -110,7 +110,7 @@ export const tiebreakers: Record<string, Record<string, string>> = {
 }
 
 // Lazy loading and memoization imports
-import { memoizeWithLRU } from '../utils/performance';
+import { memoizeWithLRU } from '../utils/memoize';
 
 // Memoized helper functions for team data access with error handling
 export const getTeamsForYear = memoizeWithLRU((year: string): Year => {
