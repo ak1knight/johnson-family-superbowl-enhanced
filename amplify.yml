@@ -8,6 +8,8 @@ applications:
             - npm ci
         build:
           commands:
+            # Amplify console env vars only reach the Next.js server runtime via .env.production.
+            - echo "HOST_ADMIN_TOKEN=$HOST_ADMIN_TOKEN" >> .env.production
             - npm run build
       artifacts:
         baseDirectory: .next

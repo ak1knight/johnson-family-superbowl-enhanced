@@ -35,7 +35,7 @@ async function main() {
     await document.send(new PutCommand({ TableName: 'WinningEntry', Item: { id: '6', entry: entryFixture(getSeason(2025)!, 'Sample Result') } }));
     client.destroy();
     const child = spawn(process.execPath, [join(root, 'node_modules/next/dist/bin/next'), 'dev', '--webpack', '--hostname', '127.0.0.1', '--port', '3099'], {
-        cwd: directory, stdio: 'inherit', env: { ...process.env, LOCAL_DYNAMO_DB_ENDPOINT: endpoint, AWS_ACCESS_KEY_ID: 'localtest', AWS_SECRET_ACCESS_KEY: 'localtest', AWS_SESSION_TOKEN: '', NEXT_TELEMETRY_DISABLED: '1' },
+        cwd: directory, stdio: 'inherit', env: { ...process.env, LOCAL_DYNAMO_DB_ENDPOINT: endpoint, AWS_ACCESS_KEY_ID: 'localtest', AWS_SECRET_ACCESS_KEY: 'localtest', AWS_SESSION_TOKEN: '', NEXT_TELEMETRY_DISABLED: '1', HOST_ADMIN_TOKEN: 'browser-fixture-host-token' },
     });
     let stopping = false;
     async function stop() {

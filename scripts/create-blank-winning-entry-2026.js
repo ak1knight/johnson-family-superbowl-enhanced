@@ -189,7 +189,8 @@ function makeRequest(hostname, port, path, data) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(JSON.stringify(data))
+                'Content-Length': Buffer.byteLength(JSON.stringify(data)),
+                'x-host-token': process.env.HOST_ADMIN_TOKEN || ''
             }
         };
 

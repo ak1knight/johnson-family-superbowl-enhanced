@@ -3,6 +3,12 @@ import { useRouter } from "next/navigation";
 import Card from "./card";
 import { Question, periodNames, teams, TeamName } from "../../data/formdata";
 import { categoriesForSeason, getSeason, type Category } from "../../data/seasons";
+import { HOST_TOKEN_HEADER } from "../../data/host-token-header";
+
+const HOST_TOKEN_KEY = 'johnson:host-token';
+// Storage can be blocked (private mode, strict settings); the token then lasts for the page only.
+const readStoredToken = () => { try { return localStorage.getItem(HOST_TOKEN_KEY) ?? ''; } catch { return ''; } };
+const storeToken = (value: string) => { try { if (value) localStorage.setItem(HOST_TOKEN_KEY, value); else localStorage.removeItem(HOST_TOKEN_KEY); } catch { /* page-only */ } };
 
 // Helper function to parse score input with proper 0 handling
 const parseScore = (value: string): number | undefined => {
@@ -68,6 +74,9 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
     const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loading');
     const [loadAttempt, setLoadAttempt] = useState(0);
     const [saveError, setSaveError] = useState<string | null>(null);
+    const [hostToken, setHostToken] = useState('');
+    const [tokenDraft, setTokenDraft] = useState('');
+    useEffect(() => setHostToken(readStoredToken()), []);
     // The last values known to match the server; autosave only fires once state diverges from them.
     const savedRef = useRef<{ entry: LiveWinningEntry; settled: Record<string, boolean> } | null>(null);
 
@@ -116,21 +125,26 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         (winningEntry !== savedRef.current?.entry || settled !== savedRef.current?.settled);
 
     useEffect(() => {
-        if (!autoSaveEnabled || !isDirty) return;
+        if (!autoSaveEnabled || !isDirty || !hostToken) return;
         const saveTimer = setTimeout(() => saveWinningEntry(), 5000);
         return () => clearTimeout(saveTimer);
-    }, [winningEntry, settled, autoSaveEnabled, isDirty]);
+    }, [winningEntry, settled, autoSaveEnabled, isDirty, hostToken]);
 
     const saveWinningEntry = async () => {
-        if (loadState !== 'loaded') return;
+        if (loadState !== 'loaded' || !hostToken) return;
         const snapshot = { entry: winningEntry, settled };
         setSaving(true);
         try {
             const response = await fetch(`/api/winningentry/update/${year}`, {
                 method: "PATCH",
                 body: JSON.stringify({ entry: convertToExpectedFormat(snapshot.entry), settled: snapshot.settled }),
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', [HOST_TOKEN_HEADER]: hostToken },
             });
+            if (response.status === 401) {
+                // Drop a bad token so autosave stops retrying it every few seconds.
+                storeToken('');
+                setHostToken('');
+            }
             if (!response.ok) {
                 const body = await response.json().catch(() => ({}));
                 throw new Error(body.error ?? `HTTP ${response.status}`);
@@ -709,6 +723,33 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         </Card>
     );
 
+    const renderHostToken = () => !hostToken && (
+        <form
+            className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end mt-4"
+            onSubmit={(e) => {
+                e.preventDefault();
+                const value = tokenDraft.trim();
+                if (!value) return;
+                storeToken(value);
+                setHostToken(value);
+                setTokenDraft('');
+                setSaveError(null);
+            }}
+        >
+            <label className="form-control flex-grow">
+                <span className="label-text text-sm font-medium mb-1">Host token (required to save results)</span>
+                <input
+                    type="password"
+                    autoComplete="current-password"
+                    className="input input-bordered input-sm"
+                    value={tokenDraft}
+                    onChange={(e) => setTokenDraft(e.target.value)}
+                />
+            </label>
+            <button type="submit" className="btn btn-sm btn-primary">Use token</button>
+        </form>
+    );
+
     const renderAutoSaveStatus = () => (
         <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
             <div className="flex items-center gap-3">
@@ -745,7 +786,7 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
                 type="button"
                 className="btn btn-sm btn-outline"
                 onClick={() => saveWinningEntry()}
-                disabled={saving || loadState !== 'loaded'}
+                disabled={saving || loadState !== 'loaded' || !hostToken}
             >
                 {saving ? 'Saving...' : 'Save Now'}
             </button>
@@ -850,6 +891,7 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
                     </div>
                     {renderAutoSaveStatus()}
                 </div>
+                {renderHostToken()}
                 <div className="mt-4">
                     {renderEntrySelector()}
                 </div>
@@ -899,7 +941,7 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
                                 type="button"
                                 className="btn btn-primary btn-lg w-full sm:w-auto"
                                 onClick={() => saveWinningEntry()}
-                                disabled={saving || loadState !== 'loaded'}
+                                disabled={saving || loadState !== 'loaded' || !hostToken}
                             >
                                 {saving ? (
                                     <>
