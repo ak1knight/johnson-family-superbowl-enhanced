@@ -15,7 +15,13 @@ if [ -n "$token" ] && ! [[ "$token" =~ ^[A-Za-z0-9_-]{16,}$ ]]; then
     fail "HOST_ADMIN_TOKEN must be 16+ characters of A-Z a-z 0-9 _ - (generate with: openssl rand -hex 24)"
 fi
 
-if [ "$AWS_BRANCH" != "main" ]; then
+if [ "$AWS_BRANCH" = "main" ]; then
+    # The app-level default is the stage tables, so main must override them (or leave them unset).
+    [ -z "${SUPERBOWL_ENTRIES_TABLE:-}" ] || [ "$SUPERBOWL_ENTRIES_TABLE" = "SuperBowlEntries" ] \
+        || fail "main must use SUPERBOWL_ENTRIES_TABLE=SuperBowlEntries (is the main override missing?)"
+    [ -z "${WINNING_ENTRY_TABLE:-}" ] || [ "$WINNING_ENTRY_TABLE" = "WinningEntry" ] \
+        || fail "main must use WINNING_ENTRY_TABLE=WinningEntry (is the main override missing?)"
+else
     [ -n "${SUPERBOWL_ENTRIES_TABLE:-}" ] && [ "$SUPERBOWL_ENTRIES_TABLE" != "SuperBowlEntries" ] \
         || fail "branch $AWS_BRANCH needs SUPERBOWL_ENTRIES_TABLE set to a non-production table"
     [ -n "${WINNING_ENTRY_TABLE:-}" ] && [ "$WINNING_ENTRY_TABLE" != "WinningEntry" ] \

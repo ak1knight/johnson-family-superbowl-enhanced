@@ -83,3 +83,12 @@ test('a failed run leaves an earlier good file untouched', () => {
     assert.equal(bad.status, 1);
     assert.equal(readFileSync(good.out, 'utf8'), `HOST_ADMIN_TOKEN=${token}\n`);
 });
+
+test('main pointed at the stage tables fails, main with production names passes', () => {
+    const bad = run({ AWS_BRANCH: 'main', HOST_ADMIN_TOKEN: token, ...stageTables });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /SUPERBOWL_ENTRIES_TABLE/);
+    assert.equal(bad.file, null);
+    const good = run({ AWS_BRANCH: 'main', HOST_ADMIN_TOKEN: token, SUPERBOWL_ENTRIES_TABLE: 'SuperBowlEntries', WINNING_ENTRY_TABLE: 'WinningEntry' });
+    assert.equal(good.status, 0, good.output);
+});

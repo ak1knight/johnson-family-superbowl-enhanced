@@ -66,12 +66,7 @@ Amplify (app `d1q9esmhgzinhg`, us-west-1) builds on every push:
 - push `stage` → https://stage.johnsonfamilysuperbowl.com (stage tables)
 - merge to `main` → https://johnsonfamilysuperbowl.com
 
-The build runs `npm test`, and `scripts/write-runtime-env.sh` refuses to build any branch other than `main` against the production tables. Set these per branch in the Amplify console:
-
-| Branch | Variables |
-| --- | --- |
-| `main` | `HOST_ADMIN_TOKEN` |
-| `stage` | `HOST_ADMIN_TOKEN` (a different value), `SUPERBOWL_ENTRIES_TABLE=SuperBowlEntries-stage`, `WINNING_ENTRY_TABLE=WinningEntry-stage` |
+The Amplify console sets `SUPERBOWL_ENTRIES_TABLE=SuperBowlEntries-stage` and `WINNING_ENTRY_TABLE=WinningEntry-stage` for every branch, and `main` overrides them with `SuperBowlEntries` and `WinningEntry`, so any new branch points at the stage tables. The build runs `npm test`, and `scripts/write-runtime-env.sh` fails the build if `main` would use the stage tables or any other branch would use production's. Each branch also needs its own `HOST_ADMIN_TOKEN`.
 
 Generate tokens with `openssl rand -hex 24`. The host enters the token once on `/admin-live`; without it, results can't be saved.
 
