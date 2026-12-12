@@ -1,4 +1,4 @@
-import DatabaseService from "../../../../../data/database-service";
+import data from "../../../../../data";
 import { requireHost } from "../../../../../data/host-auth";
 
 async function POST(req: Request, { params }: { params: Promise<{ year: string }> }) {
@@ -19,7 +19,7 @@ async function POST(req: Request, { params }: { params: Promise<{ year: string }
             );
         }
 
-        await DatabaseService.setWinningEntry(entry, year);
+        await data.createWinningEntry(entry, year);
         return Response.json({
             success: true,
             message: `Winning entry for ${year} saved successfully`
@@ -28,7 +28,7 @@ async function POST(req: Request, { params }: { params: Promise<{ year: string }
         console.error("/api/winningentry/new error:", error);
         return Response.json(
             {
-                error: error instanceof Error ? error.message : "Failed to save winning entry",
+                error: "Unable to save winning entry. Please try again later.",
                 success: false
             },
             { status: 500 }

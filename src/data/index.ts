@@ -69,13 +69,6 @@ const validateYear = (year: number): void => {
     }
 };
 
-// Helper function to validate entry ID
-const validateEntryId = (entryId: number): void => {
-    if (!entryId || entryId <= 0) {
-        throw new Error(`Invalid entry ID: ${entryId}`);
-    }
-};
-
 const apiCalls = {
     readEntries: async (year: number) => {
         try {
@@ -86,50 +79,6 @@ const apiCalls = {
         } catch (error) {
             console.error(`Error reading entries for year ${year}:`, error);
             throw new Error(`Failed to read entries for year ${year}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
-    },
-    getEntry: async (entryId: number) => {
-        try {
-            validateEntryId(entryId);
-            
-            const client = await getDynamoDBClientAsync();
-            const result = await client
-                .send(new GetCommand({
-                    TableName: SUPERBOWL_ENTRIES_TABLE,
-                    Key: {
-                        id: entryId
-                    }
-                }));
-
-            return result;
-        } catch (error) {
-            console.error(`Error getting entry ${entryId}:`, error);
-            throw new Error(`Failed to get entry ${entryId}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
-    },
-    updateEntry: async (entryId: number, entry: Record<string, unknown>) => {
-        try {
-            validateEntryId(entryId);
-            
-            if (!entry || Object.keys(entry).length === 0) {
-                throw new Error('Entry data is required for update');
-            }
-
-            const client = await getDynamoDBClientAsync();
-            await client.send(new UpdateCommand({
-                TableName: SUPERBOWL_ENTRIES_TABLE,
-                Key: {
-                    id: entryId
-                },
-                UpdateExpression: "set entry = :e, updatedAt = :u",
-                ExpressionAttributeValues: {
-                    ":e": entry,
-                    ":u": new Date().toISOString()
-                }
-            }));
-        } catch (error) {
-            console.error(`Error updating entry ${entryId}:`, error);
-            throw new Error(`Failed to update entry ${entryId}: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
     },
     createEntry: async (entry: Record<string, unknown>, year: number) => {

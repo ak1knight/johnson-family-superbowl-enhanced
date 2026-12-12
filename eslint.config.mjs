@@ -35,7 +35,7 @@ const config = [
       "react/no-unescaped-entities": "warn"
     }
   },
-  { files: ["src/contexts/ThemeContext.tsx", "src/app/components/propbetboardtable.tsx", "src/utils/performance.ts"],
+  { files: ["src/contexts/ThemeContext.tsx", "src/utils/performance.ts"],
     rules: { "react-hooks/set-state-in-effect": "warn", "react-hooks/immutability": "warn", "react-hooks/refs": "warn" } },
   { files: ["scripts/**/*.js"], rules: { "@typescript-eslint/no-require-imports": "off" } }
 ];

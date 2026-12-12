@@ -293,17 +293,17 @@ jobs:
           fi
           
           # Check DynamoDB client configuration for security best practices
-          if [ -f "src/data/database-service.ts" ]; then
+          if [ -f "src/data/index.ts" ]; then
             echo "Checking DynamoDB configuration security..."
             
-            if grep -q "accessKeyId\|secretAccessKey" src/data/database-service.ts; then
-              echo "❌ Found hardcoded AWS credentials in database service"
+            if grep -q "accessKeyId\|secretAccessKey" src/data/index.ts; then
+              echo "❌ Found hardcoded AWS credentials in the DynamoDB data layer"
               exit 1
             else
-              echo "✅ No hardcoded credentials in database service"
+              echo "✅ No hardcoded credentials in the DynamoDB data layer"
             fi
             
-            if grep -q "region.*process\.env\|region.*env\." src/data/database-service.ts; then
+            if grep -q "region.*process\.env\|region.*env\." src/data/index.ts; then
               echo "✅ Region configuration uses environment variables"
             else
               echo "⚠️  Region configuration should use environment variables"

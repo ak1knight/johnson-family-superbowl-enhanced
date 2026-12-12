@@ -161,7 +161,6 @@ graph TB
 ### Files Unchanged
 - All [`src/`](src/) directory files remain identical
 - [`src/data/index.ts`](src/data/index.ts) - DynamoDB integration stays the same
-- [`src/data/database-service.ts`](src/data/database-service.ts) - No changes needed
 - All React components and pages
 - Styling and configuration files
 
