@@ -74,7 +74,7 @@ test('results write routes reject missing or wrong host tokens and fail closed w
     assert.equal(requireHost(req({ [HOST_TOKEN_HEADER]: token }), token), null);
     assert.equal(requireHost(req({ [HOST_TOKEN_HEADER]: token + 'x' }), token)?.status, 401);
     assert.equal(requireHost(req(), token)?.status, 401);
-    assert.equal(requireHost(req({ [HOST_TOKEN_HEADER]: '' }), undefined)?.status, 503);
+    assert.equal(requireHost(req({ [HOST_TOKEN_HEADER]: '' }), '')?.status, 503);
     assert.equal(requireHost(req({ [HOST_TOKEN_HEADER]: 'short' }), 'short')?.status, 503);
 
     const previous = process.env.HOST_ADMIN_TOKEN;
