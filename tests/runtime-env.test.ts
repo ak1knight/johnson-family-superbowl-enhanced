@@ -92,3 +92,11 @@ test('main pointed at the stage tables fails, main with production names passes'
     const good = run({ AWS_BRANCH: 'main', HOST_ADMIN_TOKEN: token, SUPERBOWL_ENTRIES_TABLE: 'SuperBowlEntries', WINNING_ENTRY_TABLE: 'WinningEntry' });
     assert.equal(good.status, 0, good.output);
 });
+
+test('main without a token fails, so game night never ships with saving disabled', () => {
+    for (const vars of [{ AWS_BRANCH: 'main' }, { AWS_BRANCH: 'main', HOST_ADMIN_TOKEN: '' }]) {
+        const r = run(vars);
+        assert.equal(r.status, 1);
+        assert.match(r.stderr, /HOST_ADMIN_TOKEN/);
+    }
+});

@@ -16,6 +16,7 @@ if [ -n "$token" ] && ! [[ "$token" =~ ^[A-Za-z0-9_-]{16,}$ ]]; then
 fi
 
 if [ "$AWS_BRANCH" = "main" ]; then
+    [ -n "$token" ] || fail "main needs HOST_ADMIN_TOKEN, or the host can't save results"
     # The app-level default is the stage tables, so main must override them (or leave them unset).
     [ -z "${SUPERBOWL_ENTRIES_TABLE:-}" ] || [ "$SUPERBOWL_ENTRIES_TABLE" = "SuperBowlEntries" ] \
         || fail "main must use SUPERBOWL_ENTRIES_TABLE=SuperBowlEntries (is the main override missing?)"
