@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test('host results page needs the token, recovers from a wrong one, and saves settlement markers flat', async ({ page, request }) => {
     await page.goto('/admin-live');
+    await expect(page.getByPlaceholder('1:45')).toHaveCount(1); // the dedicated anthem input
+    await expect(page.getByPlaceholder('M:SS')).toHaveCount(0); // and no second, ignored copy of it
     const settleQ1 = page.getByLabel('Quarter 1 score');
     await expect(settleQ1).toBeChecked(); // fixture row has every category settled
     const saveNow = page.getByRole('button', { name: 'Save Now' });

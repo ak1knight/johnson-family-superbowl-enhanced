@@ -15,6 +15,13 @@ if [ -n "$token" ] && ! [[ "$token" =~ ^[A-Za-z0-9_-]{16,}$ ]]; then
     fail "HOST_ADMIN_TOKEN must be 16+ characters of A-Z a-z 0-9 _ - (generate with: openssl rand -hex 24)"
 fi
 
+# Plain DynamoDB names only: quotes, spaces or an ARN would get past the checks below, and dotenv
+# strips quotes, so "SuperBowlEntries" would reach production.
+for name in SUPERBOWL_ENTRIES_TABLE WINNING_ENTRY_TABLE; do
+    value="${!name:-}"
+    [ -z "$value" ] || [[ "$value" =~ ^[A-Za-z0-9_.-]{3,255}$ ]] || fail "$name must be a plain DynamoDB table name"
+done
+
 if [ "$AWS_BRANCH" = "main" ]; then
     [ -n "$token" ] || fail "main needs HOST_ADMIN_TOKEN, or the host can't save results"
     # The app-level default is the stage tables, so main must override them (or leave them unset).

@@ -100,3 +100,13 @@ test('main without a token fails, so game night never ships with saving disabled
         assert.match(r.stderr, /HOST_ADMIN_TOKEN/);
     }
 });
+
+test('table names must be plain DynamoDB names: quoted, padded or ARN forms of production fail', () => {
+    for (const name of ['"SuperBowlEntries"', ' SuperBowlEntries', "'SuperBowlEntries'", 'arn:aws:dynamodb:us-west-1:1:table/SuperBowlEntries', 'Super Bowl']) {
+        const r = run({ AWS_BRANCH: 'stage', HOST_ADMIN_TOKEN: token, SUPERBOWL_ENTRIES_TABLE: name, WINNING_ENTRY_TABLE: 'WinningEntry-stage' });
+        assert.equal(r.status, 1, name);
+        assert.equal(r.file, null);
+    }
+    const main = run({ AWS_BRANCH: 'main', HOST_ADMIN_TOKEN: token, SUPERBOWL_ENTRIES_TABLE: 'SuperBowlEntries', WINNING_ENTRY_TABLE: '"WinningEntry"' });
+    assert.equal(main.status, 1);
+});

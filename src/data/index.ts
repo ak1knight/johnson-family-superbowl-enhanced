@@ -125,6 +125,8 @@ const apiCalls = {
             const client = await getDynamoDBClientAsync();
             const { Item } = await client
                 .send(new GetCommand({
+                    // Strong read: PATCH merges into this, so a stale copy would undo the previous save.
+                    ConsistentRead: true,
                     TableName: tableNames().results,
                     Key: {
                         id: calculateWinningEntryId(year)

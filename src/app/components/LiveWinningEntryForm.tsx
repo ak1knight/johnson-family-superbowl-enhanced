@@ -333,7 +333,8 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
     };
 
     const renderPreGameSection = () => {
-        const preGameQuestions = questions.filter(q => q.gamePhase === 'pre-game');
+        // Question 0 is the anthem, which has its own input above.
+        const preGameQuestions = questions.filter((q, i) => i > 0 && q.gamePhase === 'pre-game');
         
         return (
             <Card title="Pre-Game Events">
