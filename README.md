@@ -29,7 +29,7 @@ See [release 1 implementation and rehearsal](docs/release-1.md) for season confi
 ## Getting Started
 
 ### Prerequisites
-- Node.js 20 installed (matches CI)
+- Node.js 22 installed (matches CI and Amplify)
 - AWS account with configured credentials
 - AWS CLI installed and configured: `aws configure`
 
@@ -59,23 +59,25 @@ npm run dev
 
 5. Open [http://localhost:3000](http://localhost:3000) in your browser
 
-### Deployment
+### Deploying
 
-Deploy to AWS using Amplify:
+Amplify (app `d1q9esmhgzinhg`, us-west-1) builds on every push:
 
-#### Quick Setup
-```bash
-# Run the setup script to check prerequisites
-./amplify-setup.sh
-```
+- push `stage` → https://stage.johnsonfamilysuperbowl.com (stage tables)
+- merge to `main` → https://johnsonfamilysuperbowl.com
 
-#### Manual Setup
-1. **Connect Repository**: Go to [AWS Amplify Console](https://console.aws.amazon.com/amplify/) and connect your GitHub repository
-2. **Configure Build**: Amplify will automatically detect [`amplify.yml`](amplify.yml) configuration
-3. **Set Environment Variables**: Configure AWS_REGION, NODE_ENV, and DynamoDB table names
-4. **Deploy**: Push to main branch for automatic deployment
+The build runs `npm test`, and `scripts/write-runtime-env.sh` refuses to build any branch other than `main` against the production tables. Set these per branch in the Amplify console:
 
-For detailed instructions, see [`deployment-guide.md`](deployment-guide.md)
+| Branch | Variables |
+| --- | --- |
+| `main` | `HOST_ADMIN_TOKEN` |
+| `stage` | `HOST_ADMIN_TOKEN` (a different value), `SUPERBOWL_ENTRIES_TABLE=SuperBowlEntries-stage`, `WINNING_ENTRY_TABLE=WinningEntry-stage` |
+
+Generate tokens with `openssl rand -hex 24`. The host enters the token once on `/admin-live`; without it, results can't be saved.
+
+Rehearse locally against DynamoDB Local with the commands in [docs/release-1.md](docs/release-1.md#verification).
+
+Never run `sst remove`: SST is gone, and its old state may still claim the domain's DNS records.
 
 ## Project Structure
 
@@ -94,10 +96,9 @@ src/
 
 ## Contributing
 
-1. Check the [`TODO.md`](TODO.md) file for current improvement opportunities
-2. Create a feature branch for your changes
-3. Follow TypeScript best practices and existing code style
-4. Test your changes thoroughly before submitting
+1. Create a feature branch for your changes
+2. Follow TypeScript best practices and existing code style
+3. Run `npm test`, `npm run lint:check` and `npm run type-check` before submitting
 
 ## License
 

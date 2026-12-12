@@ -6,7 +6,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 
 /** @type {import('eslint').Linter.Config[]} */
 const config = [
-  { ignores: [".next/**", ".open-next/**", ".sst/**", "node_modules/**", "test-results/**"] },
+  { ignores: [".next/**", "node_modules/**", "test-results/**"] },
   // Existing compiler diagnostics stay visible while legacy utilities are migrated.
   {files: ["**/*.{js,mjs,cjs,ts,jsx,tsx}"]},
   {languageOptions: {

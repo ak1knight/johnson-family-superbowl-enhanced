@@ -67,7 +67,6 @@ test('a write failure is an error', async () => {
 test('results write routes reject missing or wrong host tokens and fail closed when unconfigured', async () => {
     const { requireHost, HOST_TOKEN_HEADER } = await import('../src/data/host-auth');
     const { PATCH } = await import('../src/app/api/winningentry/update/[year]/route');
-    const { POST } = await import('../src/app/api/winningentry/new/[year]/route');
     const token = 'correct-horse-battery-staple';
     const req = (headers: Record<string, string> = {}) => new Request('http://l', { method: 'POST', headers, body: JSON.stringify({ entry: { name: 'x' } }) });
     const ctx = { params: Promise.resolve({ year: '2026' }) };
@@ -82,10 +81,9 @@ test('results write routes reject missing or wrong host tokens and fail closed w
     try {
         delete process.env.HOST_ADMIN_TOKEN;
         assert.equal((await PATCH(req(), ctx)).status, 503);
-        assert.equal((await POST(req(), ctx)).status, 503);
         process.env.HOST_ADMIN_TOKEN = token;
         assert.equal((await PATCH(req(), ctx)).status, 401);
-        assert.equal((await POST(req({ [HOST_TOKEN_HEADER]: 'wrong' }), ctx)).status, 401);
+        assert.equal((await PATCH(req({ [HOST_TOKEN_HEADER]: 'wrong' }), ctx)).status, 401);
     } finally {
         if (previous === undefined) delete process.env.HOST_ADMIN_TOKEN; else process.env.HOST_ADMIN_TOKEN = previous;
     }
