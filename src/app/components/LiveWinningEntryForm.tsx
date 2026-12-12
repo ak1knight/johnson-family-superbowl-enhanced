@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from "next/navigation";
 import Card from "./card";
 import { Question, periodNames, teams, TeamName } from "../../data/formdata";
+import { categoriesForSeason, getSeason, type Category } from "../../data/seasons";
 
 // Helper function to parse score input with proper 0 handling
 const parseScore = (value: string): number | undefined => {
@@ -63,6 +64,12 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
     const [existingEntries, setExistingEntries] = useState<any[]>([]);
     const [selectedBaseEntry, setSelectedBaseEntry] = useState<string>('');
     const [showEntrySelector, setShowEntrySelector] = useState(false);
+    const [settled, setSettled] = useState<Record<string, boolean>>({});
+    const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loading');
+    const [loadAttempt, setLoadAttempt] = useState(0);
+    const [saveError, setSaveError] = useState<string | null>(null);
+    // The last values known to match the server; autosave only fires once state diverges from them.
+    const savedRef = useRef<{ entry: LiveWinningEntry; settled: Record<string, boolean> } | null>(null);
 
     // Load existing entries for selection
     useEffect(() => {
@@ -80,67 +87,98 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         fetchEntries();
     }, [year]);
 
-    // Load existing winning entry if it exists
+    // Load the stored results row. Saving is blocked until this succeeds, so a failed
+    // or slow read can never cause the blank form to be written over real results.
     useEffect(() => {
-        async function fetchWinningEntry() {
+        const controller = new AbortController();
+        setLoadState('loading');
+        (async () => {
             try {
-                const response = await fetch(`/api/winningentry/${year}`);
-                if (response.ok) {
-                    const existing = await response.json();
-                    if (existing && Object.keys(existing).length > 0) {
-                        setWinningEntry(existing);
-                    }
-                }
-            //eslint-disable-next-line @typescript-eslint/no-unused-vars
+                const response = await fetch(`/api/winningentry/${year}`, { cache: 'no-store', signal: controller.signal });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const row = await response.json();
+                const entry = row?.entry ? fromStoredFormat(row.entry) : {};
+                const markers = row?.settled ?? {};
+                savedRef.current = { entry, settled: markers };
+                setWinningEntry(entry);
+                setSettled(markers);
+                setLoadState('loaded');
             } catch (error) {
-                console.log('No existing winning entry found');
+                if (controller.signal.aborted) return;
+                console.error('Failed to load results:', error);
+                setLoadState('error');
             }
-        }
-        fetchWinningEntry();
-    }, [year]);
+        })();
+        return () => controller.abort();
+    }, [year, loadAttempt]);
 
-    // Auto-save functionality
+    const isDirty = loadState === 'loaded' &&
+        (winningEntry !== savedRef.current?.entry || settled !== savedRef.current?.settled);
+
     useEffect(() => {
-        if (!autoSaveEnabled) return;
-        
-        const saveTimer = setTimeout(() => {
-            saveWinningEntry(false); // Silent save
-        }, 5000); // Auto-save every 5 seconds
-
+        if (!autoSaveEnabled || !isDirty) return;
+        const saveTimer = setTimeout(() => saveWinningEntry(), 5000);
         return () => clearTimeout(saveTimer);
-    }, [winningEntry, autoSaveEnabled]);
+    }, [winningEntry, settled, autoSaveEnabled, isDirty]);
 
-    const saveWinningEntry = async (showNotification = true) => {
+    const saveWinningEntry = async () => {
+        if (loadState !== 'loaded') return;
+        const snapshot = { entry: winningEntry, settled };
         setSaving(true);
         try {
-            // Convert our format to the format expected by the big board
-            const convertedEntry = convertToExpectedFormat(winningEntry);
-            
-            // Use partial update API to preserve existing data
             const response = await fetch(`/api/winningentry/update/${year}`, {
                 method: "PATCH",
-                body: JSON.stringify({ partialEntry: convertedEntry }),
-                headers: {
-                    'Content-Type': 'application/json',
-                }
+                body: JSON.stringify({ entry: convertToExpectedFormat(snapshot.entry), settled: snapshot.settled }),
+                headers: { 'Content-Type': 'application/json' },
             });
-
             if (!response.ok) {
-                throw new Error('Failed to save');
+                const body = await response.json().catch(() => ({}));
+                throw new Error(body.error ?? `HTTP ${response.status}`);
             }
-
+            savedRef.current = snapshot;
+            setSaveError(null);
             setLastSaved(new Date());
-            if (showNotification) {
-                // Could add toast notification here
-            }
         } catch (error) {
             console.error('Save failed:', error);
-            if (showNotification) {
-                // Could add error notification here
-            }
+            setSaveError(error instanceof Error ? error.message : 'Save failed');
         } finally {
             setSaving(false);
         }
+    };
+
+    const periodKey = (period: string) => period === 'Quarter 1' ? 'quarter1'
+        : period === 'Quarter 2' ? 'quarter2'
+        : period === 'Quarter 3' ? 'quarter3'
+        : 'final';
+
+    // Inverse of convertToExpectedFormat: stored results row `entry` -> live form state.
+    const fromStoredFormat = (stored: Record<string, any>): LiveWinningEntry => {
+        const live: LiveWinningEntry = { questionAnswers: {} };
+        teams[year].forEach(team => {
+            const data = stored[team.name] ?? {};
+            if (data.yards !== undefined) live[team.name] = { yards: data.yards };
+            periodNames.forEach(period => {
+                const score = data[period]?.score;
+                if (score !== undefined) {
+                    const key = periodKey(period);
+                    live[key] = { ...live[key], [team.name]: score };
+                }
+            });
+        });
+        periodNames.forEach(period => {
+            const tiebreaker = stored[period]?.tiebreaker;
+            if (tiebreaker !== undefined) {
+                const key = periodKey(period);
+                live[key] = { ...live[key], tiebreaker };
+            }
+        });
+        questions.forEach((_q, i) => {
+            const response = stored[i]?.response;
+            if (typeof response !== 'string') return;
+            if (i === 0) live.anthemTime = response;
+            else live.questionAnswers![i] = response;
+        });
+        return live;
     };
 
     const convertToExpectedFormat = (liveEntry: LiveWinningEntry) => {
@@ -150,9 +188,8 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
 
         // Convert team scores and tiebreakers to expected format
         teams[year].forEach((team, _index) => {
-            converted[team.name] = {
-                yards: liveEntry[team.name]?.yards || 0
-            };
+            // Unknown yards stay absent; writing 0 would look like a real result.
+            converted[team.name] = liveEntry[team.name]?.yards === undefined ? {} : { yards: liveEntry[team.name]!.yards };
 
             // Add quarter scores to team structure
             periodNames.forEach(period => {
@@ -197,6 +234,7 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         if (liveEntry.questionAnswers) {
             Object.entries(liveEntry.questionAnswers).forEach(([index, answer]) => {
                 const questionIndex = parseInt(index);
+                if (questionIndex === 0 && liveEntry.anthemTime) return; // anthemTime is the source of truth
                 converted[questionIndex] = {
                     question: questions[questionIndex]?.question || `Question ${questionIndex}`,
                     response: answer
@@ -689,6 +727,8 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
                         <span className="loading loading-spinner loading-xs"></span>
                         <span className="text-sm font-medium">Saving...</span>
                     </div>
+                ) : saveError ? (
+                    <div className="text-sm text-error" role="alert">Save failed: {saveError}</div>
                 ) : lastSaved ? (
                     <div className="flex items-center gap-2 text-success">
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -704,12 +744,43 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
             <button
                 type="button"
                 className="btn btn-sm btn-outline"
-                onClick={() => saveWinningEntry(true)}
-                disabled={saving}
+                onClick={() => saveWinningEntry()}
+                disabled={saving || loadState !== 'loaded'}
             >
                 {saving ? 'Saving...' : 'Save Now'}
             </button>
         </div>
+    );
+
+    const season = getSeason(year);
+    const categoryLabel = (category: Category) => {
+        const [kind, rest] = category.split(':') as [string, string | undefined];
+        if (kind === 'score') return `${rest} score`;
+        if (kind === 'tiebreaker') return `${rest} tiebreaker (${season?.tiebreakers[rest as keyof typeof season.tiebreakers] ?? ''})`;
+        if (kind === 'yards') return `${rest} yards`;
+        if (kind === 'anthem') return 'Anthem length';
+        return questions[Number(rest)]?.short ?? category;
+    };
+
+    const renderSettlement = () => season && (
+        <Card title="Mark Results Final">
+            <p className="text-sm text-base-content/70 mb-3">
+                The Big Board shows a category as Pending until it is checked here.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {categoriesForSeason(season).map(category => (
+                    <label key={category} className="label cursor-pointer justify-start gap-3">
+                        <input
+                            type="checkbox"
+                            className="checkbox checkbox-sm"
+                            checked={settled[category] === true}
+                            onChange={(e) => setSettled(prev => ({ ...prev, [category]: e.target.checked }))}
+                        />
+                        <span className="label-text">{categoryLabel(category)}</span>
+                    </label>
+                ))}
+            </div>
+        </Card>
     );
 
     const renderEntrySelector = () => (
@@ -750,6 +821,21 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
             </div>
         </Card>
     );
+
+    if (loadState !== 'loaded') {
+        return (
+            <div className="max-w-7xl mx-auto bg-base-100 rounded-lg shadow-sm border border-base-300 p-6 text-center">
+                {loadState === 'loading' ? (
+                    <span className="loading loading-spinner loading-md" aria-label="Loading results"></span>
+                ) : (
+                    <div role="alert" className="space-y-3">
+                        <p>Couldn&apos;t load the current results. Editing is disabled so nothing gets overwritten.</p>
+                        <button type="button" className="btn btn-primary" onClick={() => setLoadAttempt(n => n + 1)}>Retry</button>
+                    </div>
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className="max-w-7xl mx-auto">
@@ -792,6 +878,7 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
                         {getAvailableSections().includes('q4-questions') && renderQuestionsByPhase('q4')}
                         {getAvailableSections().includes('final-stats') && renderFinalSection()}
                         {getAvailableSections().includes('post-game-questions') && renderQuestionsByPhase('post-game')}
+                        {renderSettlement()}
                     </div>
 
                     {/* Action buttons - sticky bottom bar */}
@@ -811,8 +898,8 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
                             <button
                                 type="button"
                                 className="btn btn-primary btn-lg w-full sm:w-auto"
-                                onClick={() => saveWinningEntry(true)}
-                                disabled={saving}
+                                onClick={() => saveWinningEntry()}
+                                disabled={saving || loadState !== 'loaded'}
                             >
                                 {saving ? (
                                     <>

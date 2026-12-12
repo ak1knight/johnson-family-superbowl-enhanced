@@ -138,7 +138,7 @@ const apiCalls = {
         return createUniqueEntry(client, SUPERBOWL_ENTRIES_TABLE, entry, year,
             () => Date.now() * 1000 + randomInt(1000));
     },
-    createWinningEntry: async (entry: Record<string, unknown>, year: number) => {
+    createWinningEntry: async (entry: Record<string, unknown>, year: number, settled?: Record<string, boolean>) => {
         try {
             validateYear(year);
             
@@ -152,10 +152,11 @@ const apiCalls = {
                 Key: {
                     id: calculateWinningEntryId(year)
                 },
-                UpdateExpression: "set entry = :e, updatedAt = :u",
+                UpdateExpression: `set entry = :e, updatedAt = :u${settled ? ', settled = :s' : ''}`,
                 ExpressionAttributeValues: {
                     ":e": entry,
-                    ":u": new Date().toISOString()
+                    ":u": new Date().toISOString(),
+                    ...(settled ? { ":s": settled } : {}),
                 }
             }));
         } catch (error) {
