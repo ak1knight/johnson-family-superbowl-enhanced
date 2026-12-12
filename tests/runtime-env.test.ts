@@ -94,7 +94,7 @@ test('main pointed at the stage tables fails, main with production names passes'
 });
 
 test('main without a token fails, so game night never ships with saving disabled', () => {
-    for (const vars of [{ AWS_BRANCH: 'main' }, { AWS_BRANCH: 'main', HOST_ADMIN_TOKEN: '' }]) {
+    for (const vars of [{ AWS_BRANCH: 'main' }, { AWS_BRANCH: 'main', HOST_ADMIN_TOKEN: '' }] as Record<string, string>[]) {
         const r = run(vars);
         assert.equal(r.status, 1);
         assert.match(r.stderr, /HOST_ADMIN_TOKEN/);
