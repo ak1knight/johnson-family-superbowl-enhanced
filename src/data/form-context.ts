@@ -1,6 +1,7 @@
 import { makeAutoObservable, computed } from "mobx"
 import { createContext } from "react"
 import { Entry, TeamName, TeamScore, getHomeTeam, getAwayTeam, isValidYear } from "./formdata";
+import { anthemSeconds } from "./entry-validation";
 
 // Constants for better type safety
 export const QUARTERS = {
@@ -127,6 +128,10 @@ export class FormStore {
         const answer = this.questionAnswers[questionIndex];
         if (!answer || answer.trim() === '') {
             return `Answer for "${questionText}" is required`;
+        }
+        // Same rule and message as the server (entry-validation.ts), so the form never accepts what the API rejects.
+        if (questionIndex === 0 && anthemSeconds(answer) === null) {
+            return 'Anthem: use M:SS (seconds 00–59) or total seconds.';
         }
         return null;
     }

@@ -57,3 +57,18 @@ test('failed save is an error, never a successful receipt', async () => {
     assert.equal(response.status, 503);
     assert.equal((await response.json()).entryId, undefined);
 });
+
+test('client form store applies the server anthem rule, so the form never accepts what the API rejects', async () => {
+    const { FormStore } = await import('../src/data/form-context');
+    const store = new FormStore('2026');
+    store.name = 'Sample Alex';
+    store.team1Scores = [0, 0, 0, 0]; store.team2Scores = [0, 0, 0, 0];
+    store.team1Yards = 0; store.team2Yards = 0; store.tiebreakers = [0, 0, 0, 0];
+    store.questionAnswers = testSeason.questions.map(q => q.options?.[0].name ?? '1:30');
+    for (const [anthem, ok] of [['1:30', true], ['90', true], ['1:60', false], ['abc', false]] as const) {
+        store.questionAnswers[0] = anthem;
+        const entry = { ...store.entry, [0]: { response: anthem } };
+        assert.equal(store.isValid(testSeason.questions), ok, anthem);
+        assert.equal(!validateEntry(entry, testSeason).errors.question_0, ok, `server ${anthem}`);
+    }
+});

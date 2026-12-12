@@ -71,11 +71,6 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
             return;
         }
 
-        if (!isAdmin && !formStore.isValid(questions)) {
-            setSubmitError('Please respond to all questions before submitting');
-            return;
-        }
-
         const submittedEntry = formStore.entry;
         setIsSubmitting(true);
 
