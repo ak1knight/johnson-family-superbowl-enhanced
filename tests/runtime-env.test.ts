@@ -10,7 +10,7 @@ const token = 'a'.repeat(24);
 const stageTables = { SUPERBOWL_ENTRIES_TABLE: 'SuperBowlEntries-stage', WINNING_ENTRY_TABLE: 'WinningEntry-stage' };
 
 function run(vars: Record<string, string>, out = join(mkdtempSync(join(tmpdir(), 'runtime-env-')), '.env.production')) {
-    const result = spawnSync('bash', [script, out], { env: { PATH: process.env.PATH, ...vars }, encoding: 'utf8' });
+    const result = spawnSync('bash', [script, out], { env: { PATH: process.env.PATH, NODE_ENV: 'test', ...vars }, encoding: 'utf8' });
     return { status: result.status, output: result.stdout + result.stderr, stderr: result.stderr, out, file: existsSync(out) ? readFileSync(out, 'utf8') : null };
 }
 
