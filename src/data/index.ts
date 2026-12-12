@@ -6,8 +6,13 @@ import { DynamoDBDocument, GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamo
 
 // Constants for database configuration
 const DYNAMODB_REGION = "us-west-1";
-const SUPERBOWL_ENTRIES_TABLE = "SuperBowlEntries";
-const WINNING_ENTRY_TABLE = "WinningEntry";
+// Per-branch overrides (stage uses its own tables); empty counts as unset.
+export function tableNames(env: Record<string, string | undefined> = process.env) {
+    return {
+        entries: env.SUPERBOWL_ENTRIES_TABLE || "SuperBowlEntries",
+        results: env.WINNING_ENTRY_TABLE || "WinningEntry",
+    };
+}
 const BASE_YEAR = 2019; // Base year for calculating winning entry IDs
 
 // Database client singleton with promise-based initialization to prevent race conditions
@@ -75,7 +80,7 @@ const apiCalls = {
             validateYear(year);
             
             const client = await getDynamoDBClientAsync();
-            return readAllEntries(client, SUPERBOWL_ENTRIES_TABLE, year);
+            return readAllEntries(client, tableNames().entries, year);
         } catch (error) {
             console.error(`Error reading entries for year ${year}:`, error);
             throw new Error(`Failed to read entries for year ${year}: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -84,7 +89,7 @@ const apiCalls = {
     createEntry: async (entry: Record<string, unknown>, year: number) => {
         validateYear(year);
         const client = await getDynamoDBClientAsync();
-        return createUniqueEntry(client, SUPERBOWL_ENTRIES_TABLE, entry, year,
+        return createUniqueEntry(client, tableNames().entries, entry, year,
             () => Date.now() * 1000 + randomInt(1000));
     },
     createWinningEntry: async (entry: Record<string, unknown>, year: number, settled?: Record<string, boolean>) => {
@@ -97,7 +102,7 @@ const apiCalls = {
 
             const client = await getDynamoDBClientAsync();
             await client.send(new UpdateCommand({
-                TableName: WINNING_ENTRY_TABLE,
+                TableName: tableNames().results,
                 Key: {
                     id: calculateWinningEntryId(year)
                 },
@@ -120,7 +125,7 @@ const apiCalls = {
             const client = await getDynamoDBClientAsync();
             const { Item } = await client
                 .send(new GetCommand({
-                    TableName: WINNING_ENTRY_TABLE,
+                    TableName: tableNames().results,
                     Key: {
                         id: calculateWinningEntryId(year)
                     }
