@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import Card from "./card";
 import { Question, periodNames, teams, TeamName } from "../../data/formdata";
 import { categoriesForSeason, getSeason, type Category } from "../../data/seasons";
+import { periodKey, toStoredResults, type LiveWinningEntry } from "../../data/results-form";
 import { HOST_TOKEN_HEADER } from "../../data/host-token-header";
 
 const HOST_TOKEN_KEY = 'johnson:host-token';
@@ -26,34 +27,6 @@ const parseScore = (value: string): number | undefined => {
 
 type GamePhase = 'pre-game' | 'q1' | 'q2' | 'halftime' | 'q3' | 'q4' | 'post-game';
 
-type QuarterScore = {
-    [K in TeamName]?: number;
-} & {
-    tiebreaker?: number;
-};
-
-type TeamYards = {
-    yards?: number;
-};
-
-type LiveWinningEntry = {
-    // Actual results as they happen
-    anthemTime?: string;
-    coinToss?: string;
-    firstScore?: string;
-    
-    // Quarter scores (only populated as quarters complete)
-    quarter1?: QuarterScore;
-    quarter2?: QuarterScore;
-    quarter3?: QuarterScore;
-    final?: QuarterScore;
-    
-    // Questions answered as they're determined
-    questionAnswers?: { [index: number]: string };
-} & {
-    // Yards for any team (using index signature for flexibility)
-    [K in TeamName]?: TeamYards;
-};
 
 type LiveWinningEntryFormProps = {
     year: number;
@@ -67,9 +40,6 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
     const [autoSaveEnabled, setAutoSaveEnabled] = useState(true);
     const [lastSaved, setLastSaved] = useState<Date | null>(null);
     const [saving, setSaving] = useState(false);
-    const [existingEntries, setExistingEntries] = useState<any[]>([]);
-    const [selectedBaseEntry, setSelectedBaseEntry] = useState<string>('');
-    const [showEntrySelector, setShowEntrySelector] = useState(false);
     const [settled, setSettled] = useState<Record<string, boolean>>({});
     const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loading');
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -79,22 +49,6 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
     useEffect(() => setHostToken(readStoredToken()), []);
     // The last values known to match the server; autosave only fires once state diverges from them.
     const savedRef = useRef<{ entry: LiveWinningEntry; settled: Record<string, boolean> } | null>(null);
-
-    // Load existing entries for selection
-    useEffect(() => {
-        async function fetchEntries() {
-            try {
-                const response = await fetch(`/api/entry/${year}`);
-                if (response.ok) {
-                    const entries = await response.json();
-                    setExistingEntries(entries);
-                }
-            } catch (error) {
-                console.error('Failed to fetch existing entries:', error);
-            }
-        }
-        fetchEntries();
-    }, [year]);
 
     // Load the stored results row. Saving is blocked until this succeeds, so a failed
     // or slow read can never cause the blank form to be written over real results.
@@ -125,19 +79,19 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         (winningEntry !== savedRef.current?.entry || settled !== savedRef.current?.settled);
 
     useEffect(() => {
-        if (!autoSaveEnabled || !isDirty || !hostToken) return;
+        if (!autoSaveEnabled || !isDirty || !hostToken || saving) return;
         const saveTimer = setTimeout(() => saveWinningEntry(), 5000);
         return () => clearTimeout(saveTimer);
-    }, [winningEntry, settled, autoSaveEnabled, isDirty, hostToken]);
+    }, [winningEntry, settled, autoSaveEnabled, isDirty, hostToken, saving]);
 
     const saveWinningEntry = async () => {
-        if (loadState !== 'loaded' || !hostToken) return;
+        if (loadState !== 'loaded' || !hostToken || saving) return;
         const snapshot = { entry: winningEntry, settled };
         setSaving(true);
         try {
             const response = await fetch(`/api/winningentry/update/${year}`, {
                 method: "PATCH",
-                body: JSON.stringify({ entry: convertToExpectedFormat(snapshot.entry), settled: snapshot.settled }),
+                body: JSON.stringify({ entry: toStoredResults(snapshot.entry, teams[year], questions), settled: snapshot.settled }),
                 headers: { 'Content-Type': 'application/json', [HOST_TOKEN_HEADER]: hostToken },
             });
             if (response.status === 401) {
@@ -160,12 +114,7 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         }
     };
 
-    const periodKey = (period: string) => period === 'Quarter 1' ? 'quarter1'
-        : period === 'Quarter 2' ? 'quarter2'
-        : period === 'Quarter 3' ? 'quarter3'
-        : 'final';
-
-    // Inverse of convertToExpectedFormat: stored results row `entry` -> live form state.
+    // Inverse of toStoredResults: stored results row `entry` -> live form state.
     const fromStoredFormat = (stored: Record<string, any>): LiveWinningEntry => {
         const live: LiveWinningEntry = { questionAnswers: {} };
         teams[year].forEach(team => {
@@ -193,119 +142,6 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
             else live.questionAnswers![i] = response;
         });
         return live;
-    };
-
-    const convertToExpectedFormat = (liveEntry: LiveWinningEntry) => {
-        const converted: any = {
-            name: "Winning Entry"
-        };
-
-        // Convert team scores and tiebreakers to expected format
-        teams[year].forEach((team, _index) => {
-            // Unknown yards stay absent; writing 0 would look like a real result.
-            converted[team.name] = liveEntry[team.name]?.yards === undefined ? {} : { yards: liveEntry[team.name]!.yards };
-
-            // Add quarter scores to team structure
-            periodNames.forEach(period => {
-                const quarterKey = period === 'Quarter 1' ? 'quarter1'
-                    : period === 'Quarter 2' ? 'quarter2'
-                    : period === 'Quarter 3' ? 'quarter3'
-                    : 'final';
-                
-                const quarterData = liveEntry[quarterKey];
-                if (quarterData && quarterData[team.name] !== undefined) {
-                    converted[team.name][period] = {
-                        score: quarterData[team.name]
-                    };
-                }
-            });
-        });
-
-        // Convert tiebreakers to expected format
-        periodNames.forEach((period, _index) => {
-            const quarterKey = period === 'Quarter 1' ? 'quarter1'
-                : period === 'Quarter 2' ? 'quarter2'
-                : period === 'Quarter 3' ? 'quarter3'
-                : 'final';
-            
-            const quarterData = liveEntry[quarterKey];
-            if (quarterData && quarterData.tiebreaker !== undefined) {
-                converted[period] = {
-                    tiebreaker: quarterData.tiebreaker
-                };
-            }
-        });
-
-        // Convert anthem time to expected format (indexed question format)
-        if (liveEntry.anthemTime) {
-            converted[0] = {
-                question: "How long will it take to sing the National Anthem?",
-                response: liveEntry.anthemTime
-            };
-        }
-
-        // Convert other question answers to indexed format
-        if (liveEntry.questionAnswers) {
-            Object.entries(liveEntry.questionAnswers).forEach(([index, answer]) => {
-                const questionIndex = parseInt(index);
-                if (questionIndex === 0 && liveEntry.anthemTime) return; // anthemTime is the source of truth
-                converted[questionIndex] = {
-                    question: questions[questionIndex]?.question || `Question ${questionIndex}`,
-                    response: answer
-                };
-            });
-        }
-
-        return converted;
-    };
-
-    const loadFromExistingEntry = (entryId: string) => {
-        const selectedEntry = existingEntries.find(e => e.id.toString() === entryId);
-        if (selectedEntry && selectedEntry.entry) {
-            // Convert the existing entry to our live format but keep future predictions blank
-            const existingData = selectedEntry.entry;
-            const baseEntry: LiveWinningEntry = {
-                anthemTime: existingData[0]?.response as string || '', // Copy their anthem prediction as starting point
-                questionAnswers: {}
-            };
-
-            // Copy question answers from the existing entry
-            questions.forEach((_q, index) => {
-                if (existingData[index]?.response) {
-                    baseEntry.questionAnswers = baseEntry.questionAnswers || {};
-                    baseEntry.questionAnswers[index] = existingData[index].response as string;
-                }
-            });
-
-            // Copy team scores as starting points (these will be overwritten with actual results)
-            teams[year].forEach(team => {
-                if (existingData[team.name]) {
-                    baseEntry[team.name] = {
-                        yards: existingData[team.name].yards || 0
-                    };
-                }
-            });
-
-            // Copy predicted scores to give a starting point
-            periodNames.forEach((period) => {
-                const quarterKey = period === 'Quarter 1' ? 'quarter1'
-                    : period === 'Quarter 2' ? 'quarter2'
-                    : period === 'Quarter 3' ? 'quarter3'
-                    : 'final';
-                
-                if (existingData[teams[year][0].name]?.[period] || existingData[teams[year][1].name]?.[period]) {
-                    baseEntry[quarterKey] = {
-                        [teams[year][0].name]: existingData[teams[year][0].name]?.[period]?.score || 0,
-                        [teams[year][1].name]: existingData[teams[year][1].name]?.[period]?.score || 0,
-                        tiebreaker: existingData[period]?.tiebreaker || 0
-                    };
-                }
-            });
-
-            setWinningEntry(baseEntry);
-            setSelectedBaseEntry(entryId);
-            setShowEntrySelector(false);
-        }
     };
 
     const updateScore = (quarter: keyof LiveWinningEntry, team: TeamName, value: string) => {
@@ -824,45 +660,6 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         </Card>
     );
 
-    const renderEntrySelector = () => (
-        <Card title="Quick Start Options">
-            <div className="space-y-4">
-                <div>
-                    <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => setShowEntrySelector(!showEntrySelector)}
-                    >
-                        {showEntrySelector ? 'Hide' : 'Show'} Existing Entries
-                    </button>
-                </div>
-                
-                {showEntrySelector && (
-                    <div>
-                        <label className="label">
-                            <span className="label-text">Start from existing entry structure</span>
-                        </label>
-                        <select
-                            className="select select-bordered w-full"
-                            value={selectedBaseEntry}
-                            onChange={(e) => loadFromExistingEntry(e.target.value)}
-                        >
-                            <option value="">Select an entry...</option>
-                            {existingEntries.map(entry => (
-                                <option key={entry.id} value={entry.id}>
-                                    {entry.entry?.name || `Entry ${entry.id}`}
-                                </option>
-                            ))}
-                        </select>
-                        <div className="text-sm text-gray-500 mt-2">
-                            This will load the entry structure but keep all predictions blank for you to enter actual results.
-                        </div>
-                    </div>
-                )}
-            </div>
-        </Card>
-    );
-
     if (loadState !== 'loaded') {
         return (
             <div className="max-w-7xl mx-auto bg-base-100 rounded-lg shadow-sm border border-base-300 p-6 text-center">
@@ -886,15 +683,12 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
                     <div className="flex-grow">
                         <h2 className="text-xl font-semibold mb-1">Game Administration</h2>
                         <p className="text-sm text-base-content/70">
-                            Monitor save status and manage entry templates
+                            Monitor save status
                         </p>
                     </div>
                     {renderAutoSaveStatus()}
                 </div>
                 {renderHostToken()}
-                <div className="mt-4">
-                    {renderEntrySelector()}
-                </div>
             </div>
 
             {/* Main layout with sidebar */}
