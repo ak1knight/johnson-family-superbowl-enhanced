@@ -211,3 +211,37 @@
     @apply border-2;
   }
 }
+/* Keep the watch-party surface readable across every NFL accent theme. */
+.board-shell, .board-nav {
+  background: #0b1423;
+  color: #f8f5ee;
+  font-family: var(--font-lexend-sans), sans-serif;
+  overflow-wrap: anywhere;
+}
+.board-nav { border-bottom: 1px solid #334155; }
+.board-panel { border: 1px solid #334155; border-radius: 1rem; padding: 1rem; background: #121f32; min-width: 0; }
+.board-eyebrow { color: #f0ce7b; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; }
+.board-button, .board-select {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid #64748b;
+  border-radius: .5rem;
+  padding: .5rem .75rem;
+  background: #1c2d44;
+  color: #f8f5ee;
+  font-size: .875rem;
+  align-items: center;
+  justify-content: center;
+}
+.board-button:hover, .board-button[aria-pressed="true"] { background: #f0ce7b; color: #0b1423; border-color: #f0ce7b; }
+.board-shell :focus-visible, .board-nav :focus-visible { outline: 3px solid #f0ce7b; outline-offset: 3px; }
+.board-notice { border-left: 3px solid #f0ce7b; padding: .5rem .75rem; font-size: .875rem; }
+.score-number { font-family: var(--font-geist-mono), monospace; font-variant-numeric: tabular-nums; }
+.confirmed-result { color: #f0ce7b; font-weight: 600; }
+.board-table-scroll { max-width: 100%; overflow-x: auto; }
+.board-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
+.board-table th, .board-table td { padding: .75rem; min-width: 150px; border-bottom: 1px solid #334155; vertical-align: top; }
+.board-table thead { background: #1c2d44; }
+.board-table tbody th { font-weight: 500; }
+.board-table small { margin-top: .25rem; }
+@media (prefers-reduced-motion: reduce) { .btn:hover, .btn:active { transform: none; } }

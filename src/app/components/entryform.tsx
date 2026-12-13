@@ -1,5 +1,7 @@
 import React, { FormEvent, useContext, useState } from 'react';
-import { useRouter } from "next/navigation";
+import EntryReceipt from './EntryReceipt';
+import { getSeason } from '../../data/seasons';
+import { validateEntry } from '../../data/entry-validation';
 import Card from "./card";
 import Scores from './scores';
 import Yards from './yards';
@@ -25,11 +27,12 @@ type EntryFormProps = {
     questions: Question[],
     isAdmin?: boolean,
     endpoint?: string,
-    sectionRefs?: React.RefObject<HTMLDivElement | null>[]
+    sectionRefs?: React.RefObject<HTMLDivElement | null>[],
+    onSaved?: (receipt: { entryId: number; year: number; name: string }) => void
 }
 
-const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/new"}:EntryFormProps) => {
-    const router = useRouter();
+const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint = "/api/entry/new"}:EntryFormProps) => {
+    const [receipt, setReceipt] = useState<{ entryId: number; year: number; name: string } | null>(null);
     const formStore = useContext(FormContext);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
@@ -40,7 +43,8 @@ const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/
 
     // Use centralized validation from FormStore (immediate for form submission)
     const validateForm = () => {
-        const errors = formStore.getValidationErrors(questions);
+        const season = getSeason(year);
+        const errors = { ...formStore.getValidationErrors(questions), ...(season ? validateEntry(formStore.entry, season).errors : { year: 'Unsupported season.' }) };
         setValidationErrors(errors);
         return Object.keys(errors).length === 0;
     };
@@ -60,23 +64,20 @@ const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (isSubmitting) return;
         setSubmitError(null);
         
         if (!isAdmin && !validateForm()) {
             return;
         }
 
-        if (!isAdmin && !formStore.isValid(questions)) {
-            setSubmitError('Please respond to all questions before submitting');
-            return;
-        }
-
+        const submittedEntry = formStore.entry;
         setIsSubmitting(true);
 
         try {
             const response = await fetch(endpoint, {
                 method: "POST",
-                body: JSON.stringify({ entry: formStore.entry }),
+                body: JSON.stringify({ year, entry: submittedEntry }),
                 headers: {
                     'Content-Type': 'application/json',
                 }
@@ -84,25 +85,38 @@ const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/
 
             if (!response.ok) {
                 const errorData = await response.json();
+                if (errorData.errors) setValidationErrors(errorData.errors);
                 throw new Error(errorData.error || 'Failed to submit entry');
             }
 
-            router.push("/big_board");
+            const saved = await response.json();
+            if (!isAdmin && (!Number.isSafeInteger(saved.entryId) || saved.entryId <= 0 || saved.year !== year)) {
+                throw new Error('The server did not confirm your receipt. Check the board before retrying.');
+            }
+            if (isAdmin) setSubmitError('Results saved.');
+            else {
+                const receipt = { entryId: saved.entryId, year: saved.year, name: submittedEntry.name.trim() };
+                setReceipt(receipt);
+                onSaved?.(receipt);
+            }
         } catch (error) {
-            setSubmitError(error instanceof Error ? error.message : 'An unexpected error occurred');
+            setSubmitError(error instanceof TypeError ? 'Unable to confirm your save. Your answers are still here. Check the board before retrying.' : error instanceof Error ? error.message : 'An unexpected error occurred');
         } finally {
             setIsSubmitting(false);
         }
     };
 
+    if (receipt) return <EntryReceipt {...receipt} />;
+
     return <form data-spy="scroll" className='flex flex-col gap-2' data-target="#form-sidebar" data-offset="0" onSubmit={handleSubmit}>
         {submitError && (
-            <div className="alert alert-error mb-4">
+            <div className="alert alert-error mb-4" role="alert">
                 <svg xmlns="http://www.w3.org/2000/svg" className="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 <span>{submitError}</span>
             </div>
         )}
         
+        {Object.keys(validationErrors).length > 0 && <div className="alert alert-error block" role="alert"><p>Please fix these answers:</p><ul className="list-inside list-disc">{Object.entries(validationErrors).map(([key, message]) => <li key={key}>{message}</li>)}</ul></div>}
         <Card
             variant="glass"
             title="Quarter Scores Prediction"
@@ -222,7 +236,8 @@ const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/
                         type="text"
                         value={formStore.questionAnswers[i]}
                         className={`input input-bordered w-full bg-base-200 focus:bg-primary focus:text-primary-content ${validationErrors[`question_${i}`] ? 'border-error' : ''}`}
-                        placeholder="Enter your answer..."
+                        placeholder={q.config?.placeholder ?? "Enter your answer..."}
+                        aria-label={q.short}
                         onChange={(e) => {
                             formStore.setQuestionAnswer(i, e.target.value);
                             clearValidationError(`question_${i}`);
@@ -256,6 +271,8 @@ const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/
                             type="text"
                             value={formStore.name}
                             className={`w-full input input-bordered input-lg bg-base-200/50 text-xl focus:bg-base-200 transition-all duration-200 ${validationErrors.name ? 'border-error focus:border-error' : 'focus:border-primary'} ${formStore.name.trim() ? 'border-success' : ''}`}
+                            name="name"
+                            aria-label="Your name"
                             placeholder="Enter your full name..."
                             onChange={(e) => {
                                 formStore.name = e.target.value;
@@ -281,7 +298,7 @@ const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/
                 <div className="flex-shrink-0">
                     <button
                         type="submit"
-                        className={`btn btn-primary btn-lg w-full md:w-auto px-8 ${isSubmitting ? 'loading' : ''} ${Object.keys(validationErrors).length === 0 && formStore.name.trim() ? 'btn-success' : ''}`}
+                        className={`btn btn-primary btn-lg w-full md:w-auto px-8 ${isSubmitting ? 'loading' : ''} ${formStore.isValid(questions) && Object.keys(validationErrors).length === 0 ? 'btn-success' : ''}`}
                         disabled={isSubmitting}
                     >
                         {isSubmitting ? (
@@ -289,7 +306,7 @@ const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/
                                 <span className="loading loading-spinner loading-sm"></span>
                                 Submitting Entry...
                             </>
-                        ) : Object.keys(validationErrors).length === 0 && formStore.name.trim() ? (
+                        ) : formStore.isValid(questions) && Object.keys(validationErrors).length === 0 ? (
                             <>
                                 <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -309,7 +326,7 @@ const EntryForm = observer(({questions, isAdmin = false, endpoint = "/api/entry/
             </div>
             
             {/* Completion status */}
-            {Object.keys(validationErrors).length === 0 && formStore.name.trim() && (
+            {formStore.isValid(questions) && Object.keys(validationErrors).length === 0 && (
                 <div className="mt-4 p-3 bg-success/10 border border-success/20 rounded-lg flex items-center gap-2">
                     <svg className="w-5 h-5 text-success" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />

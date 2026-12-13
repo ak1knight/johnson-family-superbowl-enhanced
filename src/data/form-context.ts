@@ -1,6 +1,7 @@
 import { makeAutoObservable, computed } from "mobx"
 import { createContext } from "react"
 import { Entry, TeamName, TeamScore, getHomeTeam, getAwayTeam, isValidYear } from "./formdata";
+import { anthemSeconds } from "./entry-validation";
 
 // Constants for better type safety
 export const QUARTERS = {
@@ -128,6 +129,10 @@ export class FormStore {
         if (!answer || answer.trim() === '') {
             return `Answer for "${questionText}" is required`;
         }
+        // Same rule and message as the server (entry-validation.ts), so the form never accepts what the API rejects.
+        if (questionIndex === 0 && anthemSeconds(answer) === null) {
+            return 'Anthem: use M:SS (seconds 00–59) or total seconds.';
+        }
         return null;
     }
 
@@ -149,6 +154,9 @@ export class FormStore {
         // Validate tiebreakers
         const tiebreakerError = this.validateTiebreakers();
         if (tiebreakerError) errors.tiebreakers = tiebreakerError;
+
+        if (this.team1Yards == null) errors.team1Yards = 'Enter yards for Team 1.';
+        if (this.team2Yards == null) errors.team2Yards = 'Enter yards for Team 2.';
 
         // Validate questions
         questions.forEach((q, index) => {
@@ -189,7 +197,7 @@ export class FormStore {
         this.tiebreakers[quarterIndex] = value;
     }
 
-    setTeamYards(teamIndex: 0 | 1, yards: number) {
+    setTeamYards(teamIndex: 0 | 1, yards: number | undefined) {
         if (teamIndex === TEAM_INDEX.HOME) {
             this.team1Yards = yards;
         } else {

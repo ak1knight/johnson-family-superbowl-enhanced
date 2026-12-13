@@ -4,14 +4,16 @@ A Next.js web application for managing a family Super Bowl betting pool with his
 
 ## Project Overview
 
-The **Johnson Family Super Bowl Enhanced** application allows family members to submit predictions for Super Bowl games and tracks scores across multiple years (2020-2025). Users can place bets on prop questions, predict team scores, and compete for the best overall predictions.
+The **Johnson Family Super Bowl Enhanced** application allows family members to submit predictions for Super Bowl games and tracks scores across multiple years (2020-2026). Users can place bets on prop questions, predict team scores, and compete for the best overall predictions.
+
+See [release 1 implementation and rehearsal](docs/release-1.md) for season configuration, archive review, settlement rules, and local tests. Entries stay closed until an approved season window is configured.
 
 ## Key Features
 
 - **Entry Form**: Submit predictions for Super Bowl prop bets, team scores, and tiebreakers
 - **Big Board**: View all entries and scoring results in an organized table format
 - **Prop Bet Board**: Track specific prop bet results and winners
-- **Multi-year Support**: Access historical data from Super Bowls 2020-2025
+- **Multi-year Support**: Access historical data from Super Bowls 2020-2026
 - **AWS Integration**: Secure data storage using DynamoDB with AWS SDK
 - **Responsive Design**: Mobile-friendly interface built with Tailwind CSS and DaisyUI
 
@@ -27,7 +29,7 @@ The **Johnson Family Super Bowl Enhanced** application allows family members to 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 18+ installed
+- Node.js 22 installed (matches CI and Amplify)
 - AWS account with configured credentials
 - AWS CLI installed and configured: `aws configure`
 
@@ -41,7 +43,7 @@ cd johnson-family-superbowl-enhanced
 
 2. Install dependencies:
 ```bash
-npm install
+npm ci
 ```
 
 3. Copy environment variables:
@@ -57,23 +59,20 @@ npm run dev
 
 5. Open [http://localhost:3000](http://localhost:3000) in your browser
 
-### Deployment
+### Deploying
 
-Deploy to AWS using Amplify:
+Amplify (app `d1q9esmhgzinhg`, us-west-1) builds on every push:
 
-#### Quick Setup
-```bash
-# Run the setup script to check prerequisites
-./amplify-setup.sh
-```
+- push `stage` → https://stage.johnsonfamilysuperbowl.com (stage tables)
+- merge to `main` → https://johnsonfamilysuperbowl.com
 
-#### Manual Setup
-1. **Connect Repository**: Go to [AWS Amplify Console](https://console.aws.amazon.com/amplify/) and connect your GitHub repository
-2. **Configure Build**: Amplify will automatically detect [`amplify.yml`](amplify.yml) configuration
-3. **Set Environment Variables**: Configure AWS_REGION, NODE_ENV, and DynamoDB table names
-4. **Deploy**: Push to main branch for automatic deployment
+The Amplify console sets `SUPERBOWL_ENTRIES_TABLE=SuperBowlEntries-stage` and `WINNING_ENTRY_TABLE=WinningEntry-stage` for every branch, and `main` overrides them with `SuperBowlEntries` and `WinningEntry`, so any new branch points at the stage tables. The build runs `npm test`, and `scripts/write-runtime-env.sh` fails the build if `main` would use the stage tables or any other branch would use production's. Each branch also needs its own `HOST_ADMIN_TOKEN`.
 
-For detailed instructions, see [`deployment-guide.md`](deployment-guide.md)
+Generate tokens with `openssl rand -hex 24`. The host enters the token once on `/admin-live`; without it, results can't be saved.
+
+Rehearse locally against DynamoDB Local with the commands in [docs/release-1.md](docs/release-1.md#verification).
+
+Never run `sst remove`: SST is gone, and its old state may still claim the domain's DNS records.
 
 ## Project Structure
 
@@ -92,10 +91,9 @@ src/
 
 ## Contributing
 
-1. Check the [`TODO.md`](TODO.md) file for current improvement opportunities
-2. Create a feature branch for your changes
-3. Follow TypeScript best practices and existing code style
-4. Test your changes thoroughly before submitting
+1. Create a feature branch for your changes
+2. Follow TypeScript best practices and existing code style
+3. Run `npm test`, `npm run lint:check` and `npm run type-check` before submitting
 
 ## License
 

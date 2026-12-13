@@ -10,10 +10,9 @@
     "lint:check": "eslint . --ext .js,.jsx,.ts,.tsx",
     "start": "next start",
     "type-check": "tsc --noEmit",
-    "amplify:setup": "echo 'Visit AWS Amplify Console to connect this repository'",
-    "amplify:preview": "echo 'Deploy via Git push - Amplify will auto-build'",
-    "create-blank-winning-entry": "node scripts/create-blank-winning-entry-2026.js",
-    "create-blank-winning-entry:json": "node scripts/create-blank-winning-entry-2026.js --json-only"
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "playwright test",
+    "test:dynamo": "tsx --test tests/integration/*.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.734.0",
@@ -27,6 +26,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@eslint/js": "^9.19.0",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -37,6 +37,7 @@
     "globals": "^15.14.0",
     "postcss": "^8",
     "tailwindcss": "^3.4.17",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "typescript-eslint": "^8.23.0"
   }
