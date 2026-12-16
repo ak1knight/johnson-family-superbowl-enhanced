@@ -11,6 +11,10 @@ export type Prediction = {
     anthem: number | null;
 };
 export type BoardEntry = { id: number; year: number; prediction: Prediction };
+// Entry IDs run to 16 digits; the last four match the end of the ticket number and fit beside a name.
+export const shortId = (id: number) => String(id).length > 6 ? `…${String(id).slice(-4)}` : String(id);
+export const isDuplicateName = (entry: BoardEntry, entries: BoardEntry[]) => entries.filter(e => e.prediction.name === entry.prediction.name).length > 1;
+
 export type Snapshot = {
     year: number;
     entries: BoardEntry[];
@@ -105,6 +109,11 @@ export function scoreDistance(prediction: Prediction, actual: Prediction | null,
 
 export function isSettled(snapshot: Snapshot, category: Category): boolean {
     return snapshot.results !== null && snapshot.settled.includes(category);
+}
+
+// The period the room cares about right now: the latest one with a confirmed, usable score.
+export function latestPeriod(snapshot: Snapshot, season: Season): PeriodName {
+    return [...periodNames].reverse().find(p => isSettled(snapshot, `score:${p}`) && scorePair(snapshot.results, season, p)) ?? 'Quarter 1';
 }
 
 export type DistanceOutcome = { distance: number | null; closest: boolean; winner: boolean; rank: number | null; pending: boolean };

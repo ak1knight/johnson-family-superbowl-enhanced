@@ -61,7 +61,7 @@ const NFL_TEAMS: TeamTheme[] = [
 ];
 
 const OTHER_THEMES = [
-    { name: 'Super Bowl LX', value: 'mytheme' },
+    { name: 'Family colors', value: 'mytheme' },
     { name: 'Dark', value: 'dracula' },
 ];
 
@@ -130,11 +130,10 @@ const NFLThemeDropdown = () => {
                     <div
                         className="w-4 h-4 rounded-full border-2 border-current opacity-80"
                         style={{
-                            background: `var(--p)`
+                            background: `oklch(var(--p))`
                         }}
                     />
                     <span className="hidden sm:inline">{getCurrentThemeName()}</span>
-                    <span className="sm:hidden">Theme</span>
                 </div>
                 <svg
                     width="12px"
@@ -147,7 +146,7 @@ const NFLThemeDropdown = () => {
             </button>
             
             {isOpen && (
-                <div className="dropdown-content bg-base-100/95 backdrop-blur-md rounded-2xl z-[1] w-80 max-w-[calc(100vw-2rem)] max-h-96 overflow-hidden border border-base-300/50 shadow-2xl text-base-content animate-fade-in">
+                <div className="dropdown-content bg-base-100/95 backdrop-blur-md rounded-2xl z-[1] w-80 max-w-[calc(100vw-2rem)] max-h-96 overflow-hidden border border-base-300/50 shadow-2xl text-base-content">
                     {/* Search and Filters */}
                     <div className="p-4 border-b border-base-300/50">
                         <input
@@ -255,7 +254,7 @@ const NFLThemeDropdown = () => {
                                                                     : 'border-base-300 group-hover:border-primary/50 group-hover:scale-105'
                                                             }`}
                                                             style={{
-                                                                backgroundColor: theme === team.value ? 'var(--p)' : '#6b7280'
+                                                                backgroundColor: theme === team.value ? 'oklch(var(--p))' : '#6b7280'
                                                             }}
                                                             ></div>
                                                             {theme === team.value && (
@@ -264,7 +263,7 @@ const NFLThemeDropdown = () => {
                                                         </div>
                                                         <span className="flex-1 truncate text-sm">{team.name}</span>
                                                         {theme === team.value && (
-                                                            <svg className="w-4 h-4 text-primary animate-scale-in" fill="currentColor" viewBox="0 0 20 20">
+                                                            <svg className="w-4 h-4 text-primary" fill="currentColor" viewBox="0 0 20 20">
                                                                 <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                                                             </svg>
                                                         )}
