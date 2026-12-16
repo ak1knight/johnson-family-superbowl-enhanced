@@ -108,10 +108,10 @@ export class FormStore {
 
     validateTeamScores(teamIndex: 0 | 1): string | null {
         const scores = teamIndex === TEAM_INDEX.HOME ? this.team1Scores : this.team2Scores;
-        const teamName = teamIndex === TEAM_INDEX.HOME ? "Team 1" : "Team 2";
+        const teamName = this.getTeam(teamIndex).name;
         
         if (scores.some(s => s == null)) {
-            return `All quarter scores are required for ${teamName}`;
+            return `Enter all four scores for the ${teamName}.`;
         }
         return null;
     }
@@ -119,7 +119,7 @@ export class FormStore {
     validateTiebreakers(): string | null {
         // Only first 3 tiebreakers are required (Final is optional)
         if (this.tiebreakers.slice(0, 3).some(t => t == null)) {
-            return "Tiebreakers for quarters 1-3 are required";
+            return "Enter a tiebreaker for each of the first three quarters.";
         }
         return null;
     }
@@ -155,8 +155,8 @@ export class FormStore {
         const tiebreakerError = this.validateTiebreakers();
         if (tiebreakerError) errors.tiebreakers = tiebreakerError;
 
-        if (this.team1Yards == null) errors.team1Yards = 'Enter yards for Team 1.';
-        if (this.team2Yards == null) errors.team2Yards = 'Enter yards for Team 2.';
+        if (this.team1Yards == null) errors.team1Yards = `Enter yards for the ${this.homeTeam.name}.`;
+        if (this.team2Yards == null) errors.team2Yards = `Enter yards for the ${this.awayTeam.name}.`;
 
         // Validate questions
         questions.forEach((q, index) => {

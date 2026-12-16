@@ -52,134 +52,30 @@ const Scores = observer(React.forwardRef<HTMLDivElement>(function Scores() {
                     acc[index] = getTiebreakerForQuarter(formStore.year, q as PeriodName);
                 } catch (error) {
                     console.warn(`Failed to get tiebreaker for ${q}:`, error);
-                    acc[index] = 'Tiebreaker info unavailable';
+                    acc[index] = '';
                 }
             }
             return acc;
         }, {} as Record<number, string>);
     }, [formStore.year]);
     
-    return <>
-        {/* Desktop layout - horizontal */}
-        <div className="hidden md:block">
-            <div className="flex gap-4">
-                <div className="w-1/4">
-                </div>
-                {periodNames.map((q, j)  => (
-                    <div key={j} className="w-1/4">
-                        <h4>{q}</h4>
-                    </div>
-                ))}
-            </div>
-            <div className="flex gap-4">
-                <div className="w-1/4 flex items-center">
-                    <h4 className="flex items-center gap-1">{homeTeam.name} {!!homeTeam.icon && <img alt="" style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={homeTeam.icon} />}</h4>
-                </div>
-                {periodNames.map((q, j) => (
-                    <div key={j} className="w-1/4">
-                        <input
-                            type="number" aria-label={`${homeTeam.name} ${q} score`}
-                            value={formStore.team1Scores[j] ?? ''}
-                            className="input input-bordered w-full max-w-xs bg-base-200 focus:bg-primary focus:text-primary-content"
-                            onChange={(e) => handleScoreChange(TEAM_INDEX.HOME, j, e.target.value)}
-                        />
-                    </div>
-                ))}
-            </div>
-            <div className="flex gap-4">
-                <div className="w-1/4 flex items-center">
-                    <h4 className="flex items-center gap-1">{awayTeam.name} {!!awayTeam.icon && <img alt="" style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={awayTeam.icon} />}</h4>
-                </div>
-                {periodNames.map((q, j) => (
-                    <div key={j} className="w-1/4">
-                        <input
-                            type="number" aria-label={`${awayTeam.name} ${q} score`}
-                            value={formStore.team2Scores[j] ?? ''}
-                            className="input input-bordered w-full max-w-xs bg-base-200 focus:bg-primary focus:text-primary-content"
-                            onChange={(e) => handleScoreChange(TEAM_INDEX.AWAY, j, e.target.value)}
-                        />
-                    </div>
-                ))}
-            </div>
-            <div className="flex gap-4">
-                <div className="w-1/4 flex items-center">
-                    <h4>Tiebreaker</h4>
-                </div>
-                {periodNames.map((q, j) => (
-                    <div key={j} className="w-1/4">
-                        {j !== QUARTERS.FINAL && <>
-                            <input
-                                type="number" aria-label={`${q} tiebreaker`}
-                                value={formStore.tiebreakers[j] ?? ''}
-                                className="input input-bordered input-sm w-full max-w-xs bg-base-200 focus:bg-primary focus:text-primary-content"
-                                onChange={(e) => handleTiebreakerChange(j, e.target.value)}
-                            />
-                            <small className="form-text text-base-300 text-xs">
-                                {tiebreakerTexts[j] || 'Tiebreaker info unavailable'}
-                            </small>
-                        </>}
-                    </div>
-                ))}
-            </div>
-        </div>
+    const numberInput = { type: 'number', min: 0, inputMode: 'numeric', className: 'pool-input mt-1' } as const;
 
-        {/* Mobile layout - vertical cards */}
-        <div className="md:hidden space-y-4">
-            {periodNames.map((q, j) => (
-                <div key={j} className="bg-base-100 rounded-lg p-4 border border-base-300">
-                    <h4 className="text-lg font-semibold mb-4 text-center">{q}</h4>
-                    
-                    <div className="space-y-3">
-                        {/* Home team */}
-                        <div className="flex items-center justify-between">
-                            <h5 className="flex items-center gap-2 flex-1">
-                                {homeTeam.name}
-                                {!!homeTeam.icon && <img alt="" style={{width:"1.2em", height:"1.2em", verticalAlign: "middle"}} src={homeTeam.icon} />}
-                            </h5>
-                            <input
-                                type="number" aria-label={`${homeTeam.name} ${q} score`}
-                                value={formStore.team1Scores[j] ?? ''}
-                                className="input input-bordered w-20 bg-base-200 focus:bg-primary focus:text-primary-content"
-                                onChange={(e) => handleScoreChange(TEAM_INDEX.HOME, j, e.target.value)}
-                            />
-                        </div>
-                        
-                        {/* Away team */}
-                        <div className="flex items-center justify-between">
-                            <h5 className="flex items-center gap-2 flex-1">
-                                {awayTeam.name}
-                                {!!awayTeam.icon && <img alt="" style={{width:"1.2em", height:"1.2em", verticalAlign: "middle"}} src={awayTeam.icon} />}
-                            </h5>
-                            <input
-                                type="number" aria-label={`${awayTeam.name} ${q} score`}
-                                value={formStore.team2Scores[j] ?? ''}
-                                className="input input-bordered w-20 bg-base-200 focus:bg-primary focus:text-primary-content"
-                                onChange={(e) => handleScoreChange(TEAM_INDEX.AWAY, j, e.target.value)}
-                            />
-                        </div>
-                        
-                        {/* Tiebreaker */}
-                        {j !== QUARTERS.FINAL && (
-                            <div className="mt-4 pt-3 border-t border-base-300">
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-sm font-medium">Tiebreaker</span>
-                                    <input
-                                        type="number" aria-label={`${q} tiebreaker`}
-                                        value={formStore.tiebreakers[j] ?? ''}
-                                        className="input input-bordered input-sm w-20 bg-base-200 focus:bg-primary focus:text-primary-content"
-                                        onChange={(e) => handleTiebreakerChange(j, e.target.value)}
-                                    />
-                                </div>
-                                <small className="form-text text-base-content/70 text-xs block">
-                                    {tiebreakerTexts[j] || 'Tiebreaker info unavailable'}
-                                </small>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            ))}
-        </div>
-    </>
+    return <div className="space-y-6">
+        {periodNames.map((q, j) => <fieldset key={q}>
+            <legend className="font-bold">{q}</legend>
+            <div className="mt-2 grid grid-cols-2 gap-4">
+                {([[homeTeam, TEAM_INDEX.HOME, formStore.team1Scores], [awayTeam, TEAM_INDEX.AWAY, formStore.team2Scores]] as const).map(([team, index, scores]) => <label key={team.name} className="min-w-0">
+                    <span className="flex items-center gap-2">{!!team.icon && <img alt="" className="h-5 w-5 object-contain" src={team.icon} />}{team.name}</span>
+                    <input {...numberInput} aria-label={`${team.name} ${q} score`} value={scores[j] ?? ''} onChange={e => handleScoreChange(index, j, e.target.value)} />
+                </label>)}
+            </div>
+            {j !== QUARTERS.FINAL && <label className="mt-3 block">
+                <span className="text-sm">Tiebreaker: {tiebreakerTexts[j] || 'not set for this season'}</span>
+                <input {...numberInput} aria-label={`${q} tiebreaker`} value={formStore.tiebreakers[j] ?? ''} onChange={e => handleTiebreakerChange(j, e.target.value)} />
+            </label>}
+        </fieldset>)}
+    </div>
 }))
 
 export default Scores

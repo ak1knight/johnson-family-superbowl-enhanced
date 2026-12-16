@@ -4,11 +4,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSeason, parseSeasonYear, seasons, type Season } from '../../data/seasons';
 import { loadSnapshot } from '../../data/board-loader';
-import type { Snapshot } from '../../data/scoring';
+import type { PeriodName } from '../../data/formdata';
+import { latestPeriod, type Snapshot } from '../../data/scoring';
 import BigBoardHero from './BigBoardHero';
-import EnhancedBigBoardTable from './EnhancedBigBoardTable';
-import EnhancedPropBetTable from './EnhancedPropBetTable';
-import MyPicksCard from './MyPicksCard';
+import EnhancedBigBoardTable, { AllScorePicks } from './EnhancedBigBoardTable';
+import EnhancedPropBetTable, { AllPropPicks } from './EnhancedPropBetTable';
+import MyPicksCard, { PicksBreakdown } from './MyPicksCard';
+import CardboardBoard, { Dedication } from './pool/CardboardBoard';
 
 const pinKey = (year: number) => `johnson:my-picks:${year}`;
 
@@ -32,6 +34,7 @@ function YearBoard({ season, entryQuery, invalidYear }: { season: Season; entryQ
     const [error, setError] = useState('');
     const [retry, setRetry] = useState(0);
     const [view, setView] = useState<'scores' | 'props'>('scores');
+    const [chosenPeriod, setChosenPeriod] = useState<PeriodName | null>(null);
     const pin = useSyncExternalStore(subscribeToPins, () => {
         try { return localStorage.getItem(pinKey(year)) ?? ''; }
         catch { return ''; }
@@ -69,24 +72,35 @@ function YearBoard({ season, entryQuery, invalidYear }: { season: Season; entryQ
         } catch { setPinMessage('This browser can’t save a pin. Bookmark the entry link instead.'); }
     };
 
-    return <main className="board-shell min-h-screen px-4 py-6">
-        <div className="mx-auto min-w-0 max-w-7xl space-y-5">
+    const period = chosenPeriod ?? (current ? latestPeriod(current, season) : 'Quarter 1');
+    const isPinned = Boolean(selected && pin === String(selected.id));
+    const table = current && { season, snapshot: current, selectedId: selected?.id };
+
+    return <main className="pool-ground pt-8 min-[900px]:pt-12">
+        <CardboardBoard className="pool-wrap">
             <BigBoardHero season={season} availableYears={seasons.map(s => s.year)} totalEntries={current?.entries.length}
                 onYearChange={next => router.push(`/big_board?year=${next}`, { scroll: false })} />
-            {invalidYear && <p role="status">That season isn’t available. Showing {year}.</p>}
-            {error ? <div className="board-panel space-y-3" role="alert"><p>{error}</p><button className="board-button" onClick={() => { setError(''); setSnapshot(null); setRetry(r => r + 1); }}>Retry loading board</button></div> : !current ? <p role="status">Loading {year} picks and results…</p> : <>
-                {selectedId && !selected && <p role="status">That entry isn’t on the {year} board. Choose another entry below.</p>}
-                <MyPicksCard season={season} snapshot={current} selected={selected} onSelect={selectEntry}
-                    pinned={Boolean(selected && pin === String(selected.id))} onPin={togglePin} pinMessage={pinMessage} />
-                {current.needsReview ? <p className="board-notice" role="status">Archive results are awaiting host review. Unreviewed categories are Pending; saved predictions remain visible.</p> : current.results === null || current.settled.length === 0 ? <p className="board-notice" role="status">Results pending. Picks are saved; no outcomes have been confirmed yet.</p> : null}
-                {current.entries.length === 0 ? <p className="board-panel">No entries for {year} yet. Try another season.</p> : <>
-                    <div className="flex gap-3" role="group" aria-label="Board view">
-                        <button className="board-button flex-1" aria-pressed={view === 'scores'} onClick={() => setView('scores')}>Scores</button>
-                        <button className="board-button flex-1" aria-pressed={view === 'props'} onClick={() => setView('props')}>Prop Bets</button>
-                    </div>
-                    {view === 'scores' ? <EnhancedBigBoardTable season={season} snapshot={current} /> : <EnhancedPropBetTable season={season} snapshot={current} />}
-                </>}
-            </>}
-        </div>
+            <div className="space-y-3 empty:hidden [&:not(:empty)]:mb-4">
+                {invalidYear && <p className="board-notice" role="status">That season isn’t available. Showing {year}.</p>}
+                {current && selectedId && !selected && <p className="board-notice" role="status">That entry isn’t on the {year} board. Choose another entry below.</p>}
+            </div>
+            {error ? <div className="board-panel space-y-3" role="alert"><p>{error}</p><button className="board-button primary" onClick={() => { setError(''); setSnapshot(null); setRetry(r => r + 1); }}>Retry loading board</button></div> : !current || !table ? <p role="status">Loading {year} picks and results…</p> : <div className="board-layout">
+                <MyPicksCard season={season} snapshot={current} period={period} selected={selected} onSelect={selectEntry}
+                    pinned={isPinned} onPin={togglePin} pinMessage={pinMessage} />
+                <div className="board-main space-y-3">
+                    {current.needsReview ? <p className="board-notice" role="status">These results are awaiting host review, so they show as Pending. Everyone’s picks are still here.</p> : current.results === null || current.settled.length === 0 ? <p className="board-notice" role="status">Results pending. Picks are saved; no outcomes have been confirmed yet.</p> : null}
+                    {current.entries.length === 0 ? <p className="board-panel">No entries for {year} yet. Try another season.</p> : <div className="board-tabs" role="group" aria-label="Board view">
+                        <button className="board-button" aria-pressed={view === 'scores'} onClick={() => setView('scores')}>Scores</button>
+                        <button className="board-button" aria-pressed={view === 'props'} onClick={() => setView('props')}>Prop Bets</button>
+                    </div>}
+                </div>
+                {current.entries.length > 0 && (view === 'scores'
+                    ? <EnhancedBigBoardTable {...table} isMine={isPinned} period={period} onPeriod={setChosenPeriod} />
+                    : <EnhancedPropBetTable {...table} isMine={isPinned} />)}
+                {selected && <PicksBreakdown season={season} snapshot={current} selected={selected} />}
+                {current.entries.length > 0 && (view === 'scores' ? <AllScorePicks {...table} /> : <AllPropPicks {...table} />)}
+            </div>}
+        </CardboardBoard>
+        <Dedication />
     </main>;
 }

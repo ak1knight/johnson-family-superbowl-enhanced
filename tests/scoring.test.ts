@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { anthemSeconds, numeric } from '../src/data/entry-validation';
-import { normalizeSnapshot, scoreOutcome, scalarOutcome, propOutcome, propTotals } from '../src/data/scoring';
+import { latestPeriod, normalizeSnapshot, scoreOutcome, scalarOutcome, propOutcome, propTotals } from '../src/data/scoring';
 import { categoriesForSeason, getSeason, seasons } from '../src/data/seasons';
 import { entryFixture, resultFixture, rowFixture, testSeason } from './fixtures';
 
@@ -113,4 +113,11 @@ test('fractional or unsafe score, yardage and tiebreaker values cannot create wi
     assert.equal(s.entries[0].prediction.yards.Patriots, null);
     assert.equal(s.entries[0].prediction.tiebreakers['Quarter 1'], undefined);
     assert.equal(scoreOutcome(s, testSeason, s.entries[0], 'Final').rank, null);
+});
+
+test('the board opens on the latest confirmed score and falls back to the first quarter', () => {
+    const markers = (...periods: string[]) => ({ ...resultFixture(), settled: Object.fromEntries(periods.map(p => [`score:${p}`, true])) });
+    assert.equal(latestPeriod(normalizeSnapshot(testSeason, [rowFixture()], markers('Quarter 1', 'Quarter 2')), testSeason), 'Quarter 2');
+    assert.equal(latestPeriod(normalizeSnapshot(testSeason, [rowFixture()], markers()), testSeason), 'Quarter 1');
+    assert.equal(latestPeriod(normalizeSnapshot(testSeason, [rowFixture()], null), testSeason), 'Quarter 1');
 });

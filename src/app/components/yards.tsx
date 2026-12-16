@@ -30,30 +30,12 @@ const Yards = observer(React.forwardRef<HTMLDivElement>(function Yards() {
         formStore.setTeamYards(teamIndex, yards);
     }, [formStore]);
     
-    return <>
-        <div className="flex gap-4" >
-            <div className="w-1/2">
-                <h4 className="flex items-center gap-1">{homeTeam.name} {!!homeTeam.icon && <img alt="" style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={homeTeam.icon} />}</h4>
-                <input
-                    type="number"
-                    aria-label={`${homeTeam.name} yards`}
-                    value={formStore.team1Yards?.toString() || ''}
-                    className="input input-bordered w-full bg-base-200 focus:bg-primary focus:text-primary-content"
-                    onChange={(e) => handleYardsChange(TEAM_INDEX.HOME, e.target.value)}
-                />
-            </div>
-            <div className="w-1/2">
-                <h4 className="flex items-center gap-1" >{awayTeam.name} {!!awayTeam.icon && <img alt="" style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={awayTeam.icon} />}</h4>
-                <input
-                    type="number"
-                    aria-label={`${awayTeam.name} yards`}
-                    value={formStore.team2Yards?.toString() || ''}
-                    className="input input-bordered w-full bg-base-200 focus:bg-primary focus:text-primary-content"
-                    onChange={(e) => handleYardsChange(TEAM_INDEX.AWAY, e.target.value)}
-                />
-            </div>
-        </div>
-    </>
+    return <div className="grid grid-cols-2 gap-4">
+        {([[homeTeam, TEAM_INDEX.HOME, formStore.team1Yards], [awayTeam, TEAM_INDEX.AWAY, formStore.team2Yards]] as const).map(([team, index, yards]) => <label key={team.name} className="min-w-0">
+            <span className="flex items-center gap-2">{!!team.icon && <img alt="" className="h-5 w-5 object-contain" src={team.icon} />}{team.name}</span>
+            <input type="number" min={0} inputMode="numeric" className="pool-input mt-1" aria-label={`${team.name} yards`} value={yards ?? ''} onChange={e => handleYardsChange(index, e.target.value)} />
+        </label>)}
+    </div>
 }))
 
 export default Yards
