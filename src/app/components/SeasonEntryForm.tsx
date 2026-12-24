@@ -5,6 +5,7 @@ import { reaction } from 'mobx'
 import EntryForm from "./entryform"
 import EntryReceipt from "./EntryReceipt"
 import LocalTime from "./pool/LocalTime"
+import { Lettering, Tally } from "./pool/Marker"
 import { getSeason } from "../../data/seasons";
 import { FormContext, FormStore } from '@/data/form-context';
 import { observer } from 'mobx-react';
@@ -35,29 +36,42 @@ const HomeContent = observer(({ year }: { year: number }) => {
     }, [formStore, draftKey]);
     const forgetDraft = () => { try { localStorage.removeItem(draftKey); } catch { /* nothing was saved */ } };
 
-    const sections = [
-        Boolean(formStore.name.trim()),
-        [...formStore.team1Scores, ...formStore.team2Scores, ...formStore.tiebreakers.slice(0, 3)].every(s => s != null),
-        formStore.team1Yards != null && formStore.team2Yards != null,
-        ...questions.map((_q, i) => Boolean(formStore.questionAnswers[i]?.trim())),
+    const sections: [id: string, done: boolean][] = [
+        ['name', Boolean(formStore.name.trim())],
+        ['scores', [...formStore.team1Scores, ...formStore.team2Scores, ...formStore.tiebreakers.slice(0, 3)].every(s => s != null)],
+        ['yards', formStore.team1Yards != null && formStore.team2Yards != null],
+        ...questions.map((_q, i): [string, boolean] => [`question_${i}`, Boolean(formStore.questionAnswers[i]?.trim())]),
     ];
-    const done = sections.filter(Boolean).length;
+    const done = sections.filter(([, isDone]) => isDone).length;
+    const next = sections.find(([, isDone]) => !isDone)?.[0];
+    const goToNext = () => {
+        const section = document.getElementById(next ?? 'submit');
+        const blank = [...section?.querySelectorAll('input') ?? []].find(input => input.type === 'radio' || !input.value);
+        (blank ?? section?.querySelector('button'))?.focus({ preventScroll: true });
+        section?.scrollIntoView({ block: next === 'scores' ? 'nearest' : 'start' });
+        if (next === 'scores') blank?.scrollIntoView({ block: 'center' });
+    };
 
-    if (receipt) return <main className="pool-ground px-[3%] py-10"><EntryReceipt {...receipt} /></main>;
+    if (receipt) return <EntryReceipt {...receipt} />;
 
-    return <main className="pool-desk pool-form py-8">
-        <h1 className="pool-h1">Make your picks</h1>
-        <p className="mt-2 text-lg">{season.teams[0].name} vs. {season.teams[1].name}, Super Bowl {year}</p>
-        {season.entryWindow && <p className="pool-muted">Entries close <LocalTime iso={season.entryWindow.locksAt} />.</p>}
-        <div className="sticky top-0 z-10 my-4 bg-[--pool-desk] py-3">
-            <label className="mb-1.5 block text-sm font-bold" htmlFor="pick-progress">{done} of {sections.length} sections done</label>
-            <progress id="pick-progress" className="pool-progress" value={done} max={sections.length} />
+    return <main>
+        <div className="pool-form pb-6 pt-4">
+            <Lettering className="smaller">Make your picks</Lettering>
+            <p className="mt-3 text-lg">{season.teams[0].name} vs. {season.teams[1].name}, Super Bowl {year}</p>
+            {season.entryWindow && <p>Entries close <LocalTime iso={season.entryWindow.locksAt} />.</p>}
+            <p className="mb-5">For each question, circle one answer.</p>
+            {restored && <div className="board-panel mb-5 flex flex-wrap items-center justify-between gap-3">
+                <p role="status" className="min-w-0 flex-1 basis-56">These are the unfinished picks saved on this device.</p>
+                <button type="button" className="board-button" onClick={() => { forgetDraft(); window.location.reload(); }}>Start over</button>
+            </div>}
+            <EntryForm year={year} questions={questions} onSaved={saved => { forgetDraft(); setReceipt(saved); }} />
         </div>
-        {restored && <div className="board-panel mb-5 flex flex-wrap items-center justify-between gap-3">
-            <p role="status" className="min-w-0 flex-1 basis-56">These are the unfinished picks saved on this device.</p>
-            <button type="button" className="board-button" onClick={() => { forgetDraft(); window.location.reload(); }}>Start over</button>
-        </div>}
-        <EntryForm year={year} questions={questions} onSaved={saved => { forgetDraft(); setReceipt(saved); }} />
+        <div className="ink-bar bottom-0">
+            <div className="pool-form flex items-center justify-between gap-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-x-3"><Tally count={done} /><p>{done} of {sections.length} done</p></div>
+                <button type="button" className="board-button flex-none" onClick={goToNext}>{next ? 'Next question' : 'Go to submit'}</button>
+            </div>
+        </div>
     </main>;
 });
 

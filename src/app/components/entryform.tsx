@@ -106,7 +106,7 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
 
     if (receipt) return <EntryReceipt {...receipt} />;
 
-    const fieldErrors = (...keys: string[]) => keys.filter(key => validationErrors[key]).map(key => <p key={key} className="pool-error mt-3 text-sm">{validationErrors[key]}</p>);
+    const fieldErrors = (...keys: string[]) => keys.filter(key => validationErrors[key]).map(key => <p key={key} className="pool-error mt-3">{validationErrors[key]}</p>);
 
     const hasErrors = (section: string) => Object.keys(validationErrors).some(key => sectionFor(key) === section);
 
@@ -114,10 +114,10 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
     const ignoreEnter = (event: React.KeyboardEvent) => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault(); };
 
     return <form className="space-y-5" noValidate onKeyDown={ignoreEnter} onSubmit={handleSubmit}>
-        <section id="name" className="board-panel scroll-mt-24">
-            <label className="pool-h2" htmlFor="entry-name">Your name</label>
+        <section id="name" className="board-panel scroll-mt-4">
+            <label className="card-title" htmlFor="entry-name">Your name</label>
             <input
-                id="entry-name" type="text" name="name" autoComplete="name" className="pool-input mt-2"
+                id="entry-name" type="text" name="name" autoComplete="name" className="pool-input"
                 aria-invalid={!!validationErrors.name}
                 value={formStore.name}
                 onChange={(e) => {
@@ -128,15 +128,15 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
             {fieldErrors('name')}
         </section>
 
-        <section id="scores" className="board-panel scroll-mt-24">
-            <h2 className="pool-h2">Score at the end of each period</h2>
-            <p className="pool-muted mb-4 mt-1 text-sm">Closest to both scores wins. The tiebreaker settles ties.</p>
+        <section id="scores" className="board-panel scroll-mt-4">
+            <h2 className="card-title">Score at the end of each period</h2>
+            <p className="pool-muted mb-2">Closest to both scores wins. The tiebreaker settles ties.</p>
             <Scores showMissing={hasErrors('scores')} onEdit={() => recheck('scores')} />
             {fieldErrors('team1Scores', 'team2Scores', 'tiebreakers')}
         </section>
 
-        <section id="yards" className="board-panel scroll-mt-24">
-            <h2 className="pool-h2 mb-3">Total yards for the game</h2>
+        <section id="yards" className="board-panel scroll-mt-4">
+            <h2 className="card-title">Total yards for the game</h2>
             <Yards showMissing={hasErrors('yards')} onEdit={() => recheck('yards')} />
             {fieldErrors('team1Yards', 'team2Yards')}
         </section>
@@ -147,25 +147,25 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
                 formStore.setQuestionAnswer(i, value);
                 recheck(key);
             };
-            return <section key={i} id={key} className="board-panel scroll-mt-24">
+            return <section key={i} id={key} className="board-panel scroll-mt-4">
                 {q.options ? <ChoiceField question={q} value={formStore.questionAnswers[i]} onChange={answer} error={validationErrors[key]} /> : <>
-                    <label className="pool-h2" htmlFor={`${key}-input`}>{q.question}</label>
-                    {q.extrainfo && <p className="pool-muted mt-1 text-sm">{q.extrainfo}</p>}
-                    <input id={`${key}-input`} type="text" className="pool-input mt-3" aria-invalid={!!validationErrors[key]}
+                    <label className="card-title" htmlFor={`${key}-input`}>{q.question}</label>
+                    {q.extrainfo && <p className="pool-muted mb-3">{q.extrainfo}</p>}
+                    <input id={`${key}-input`} type="text" className="pool-input" aria-invalid={!!validationErrors[key]}
                         value={formStore.questionAnswers[i] ?? ''} placeholder={q.config?.placeholder} onChange={(e) => answer(e.target.value)} />
                     {fieldErrors(key)}
                 </>}
             </section>;
         })}
 
-        <section className="board-panel space-y-4">
+        <section id="submit" className="board-panel scroll-mt-4 space-y-4">
             {submitError && <p className="pool-error" role="alert">{submitError}</p>}
-            {Object.keys(validationErrors).length > 0 && <div ref={errorList} tabIndex={-1} role="group" aria-labelledby="error-list-title" className="scroll-mt-24">
+            {Object.keys(validationErrors).length > 0 && <div ref={errorList} tabIndex={-1} role="group" aria-labelledby="error-list-title" className="scroll-mt-4">
                 <p id="error-list-title" className="font-bold">Fix these and submit again. Your other answers are safe.</p>
                 <ul className="mt-2 list-disc pl-5">{Object.entries(validationErrors).map(([key, message]) => <li key={key}><a className="pool-error inline-block py-1.5 underline" href={`#${sectionFor(key)}`}>{message}</a></li>)}</ul>
             </div>}
             <button type="submit" className="board-button primary w-full text-lg" disabled={isSubmitting}>{isSubmitting ? 'Submitting your picks…' : 'Submit picks'}</button>
-            <p className="pool-muted text-sm">You can’t change picks after you submit. Everyone in the family can see them on the board.</p>
+            <p className="pool-muted">You can’t change picks after you submit. Everyone in the family can see them on the board.</p>
         </section>
     </form>
 })

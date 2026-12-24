@@ -1,8 +1,8 @@
 'use client';
 
-import { isDuplicateName, propOutcome, propTotals, shortId, type Snapshot } from '../../data/scoring';
+import { propOutcome, propTotals, type Snapshot } from '../../data/scoring';
 import type { Season } from '../../data/seasons';
-import { PlayerName } from './pool/CardboardBoard';
+import { PlayerCell } from './PlayerCell';
 
 type Props = { season: Season; snapshot: Snapshot; selectedId?: number };
 
@@ -15,26 +15,25 @@ export default function EnhancedPropBetTable({ season, snapshot, selectedId, isM
     const entries = standings(season, snapshot);
     const total = season.questions.filter((q, i) => i > 0 && q.options).length;
     const confirmed = total - (entries[0]?.pending ?? total);
-    return <section className="board-main min-w-0 space-y-3" aria-label="Prop bet standings">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h2 className="pool-h2 sm:!text-2xl">Prop Bets</h2>
-            <span className={confirmed ? 'confirmed-tag' : 'pending-tag'}>{confirmed} of {total} confirmed</span>
+    return <section aria-label="Prop bet standings">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-1 pt-3">
+            <h2 className="pool-h2 min-[900px]:text-2xl">Prop Bets</h2>
+            <p className="font-bold">{confirmed} of {total} confirmed</p>
         </div>
-        <p>Harder calls are worth more. Tied entries share a rank.</p>
+        <p className="pb-2">Harder calls are worth more. Tied entries share a rank.</p>
         <table className="board-grid" aria-label="Prop bet standings">
             <thead><tr><th scope="col">Player</th><th scope="col">Rank</th><th scope="col">Correct</th><th scope="col">Points</th></tr></thead>
             <tbody>{entries.map(({ entry, points, hits }) => {
                 const rank = entries.filter(e => e.points > points).length + 1;
-                const leading = rank === 1 && points > 0;
                 return <tr key={entry.id} className={entry.id === selectedId ? 'is-selected' : ''}>
-                    <th scope="row"><PlayerName name={entry.prediction.name} />{isDuplicateName(entry, snapshot.entries) && <small>#{shortId(entry.id)}</small>}{entry.id === selectedId && <small>{isMine ? 'You' : 'Viewing'}</small>}</th>
-                    <td>{confirmed ? rank : '–'}</td>
-                    <td>{hits}</td>
-                    <td><span className={leading ? 'marker-ring' : ''}>{points}</span>{leading && <small className="mt-1.5">{confirmed === total ? 'Most points' : 'Leading'}</small>}</td>
+                    <PlayerCell entry={entry} all={snapshot.entries} note={entry.id !== selectedId ? undefined : isMine ? 'You' : 'Viewing'} ring={rank === 1 && points > 0} ringLabel={confirmed === total ? 'Most points' : 'Leading'} />
+                    <td className="plain">{confirmed ? rank : '–'}</td>
+                    <td className="plain">{hits}</td>
+                    <td>{points}</td>
                 </tr>;
             })}</tbody>
         </table>
-        <p className="pool-muted text-sm">The anthem is scored separately, by who’s closest.</p>
+        <p className="mt-3">The anthem is scored separately, by who’s closest.</p>
     </section>;
 }
 

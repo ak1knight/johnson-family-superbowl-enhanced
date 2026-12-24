@@ -1,14 +1,14 @@
 import React from "react";
 import type { Metadata } from "next";
-import { Barlow_Condensed, Caveat, DM_Sans } from "next/font/google";
+import { DM_Sans, Londrina_Solid, Shantell_Sans } from "next/font/google";
 import "./globals.css";
 import Head from "next/head";
 import Nav from "./components/nav";
 import { ThemeProvider } from "../contexts/ThemeContext";
 
 const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
-const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: "700" });
-const barlow = Barlow_Condensed({ variable: "--font-barlow", subsets: ["latin"], weight: "700" });
+const shantell = Shantell_Sans({ variable: "--font-shantell", subsets: ["latin", "latin-ext"] });
+const londrina = Londrina_Solid({ variable: "--font-londrina", subsets: ["latin"], weight: "900" });
 
 export const metadata: Metadata = {
   title: "Johnson Family Super Bowl Pool",
@@ -28,7 +28,7 @@ export default function RootLayout({
       </Head>
         
       <body
-        className={`${dmSans.variable} ${caveat.variable} ${barlow.variable} antialiased min-h-screen`}
+        className={`${dmSans.variable} ${shantell.variable} ${londrina.variable} antialiased min-h-screen`}
       >
         <ThemeProvider>
           <Nav />

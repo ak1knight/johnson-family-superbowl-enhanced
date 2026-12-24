@@ -79,3 +79,25 @@ test('a failed submit moves to the error list, marks blank boxes, and each error
     await page.getByRole('button', { name: 'Submit picks' }).click();
     await expect(list).toBeFocused();
 });
+
+test('the progress bar jumps to the first unanswered question, then to submit', async ({ page }) => {
+    await page.goto('/');
+    await formReady(page);
+    const next = page.getByRole('button', { name: 'Next question' });
+    await next.click();
+    await expect(page.getByLabel('Your name')).toBeFocused();
+    await page.getByLabel('Your name').fill('Sample Alex');
+    await page.getByRole('spinbutton', { name: 'Patriots Quarter 1 score' }).fill('7');
+    await next.click();
+    await expect(page.getByRole('spinbutton', { name: 'Seahawks Quarter 1 score' })).toBeFocused();
+    for (const input of await page.locator('input[type="number"]').all()) await input.fill('3');
+    await page.getByPlaceholder('M:SS').fill('1:30');
+    await next.click();
+    await expect(page.getByRole('radio', { name: /Heads/ })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: /Tails/ })).toBeChecked();
+    for (const question of testSeason.questions.slice(1)) await page.getByRole('group', { name: question.question }).getByRole('radio').first().check();
+    await expect(page.getByText('15 of 15 done')).toBeVisible();
+    await page.getByRole('button', { name: 'Go to submit' }).click();
+    await expect(page.getByRole('button', { name: 'Submit picks' })).toBeFocused();
+});

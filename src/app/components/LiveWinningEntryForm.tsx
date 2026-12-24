@@ -231,20 +231,20 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         return <section className="space-y-2">
             <h2 className="font-bold" id="phase-label">Where’s the game?</h2>
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-7" role="group" aria-labelledby="phase-label">
-                {phases.map(({ phase, label }) => <button key={phase} type="button" className="board-button !px-1 text-sm" aria-pressed={gamePhase === phase} onClick={() => setGamePhase(phase)}>{label}</button>)}
+                {phases.map(({ phase, label }) => <button key={phase} type="button" className="board-button !px-1" aria-pressed={gamePhase === phase} onClick={() => setGamePhase(phase)}>{label}</button>)}
             </div>
-            <p className="pool-muted text-sm">Later sections appear as the game moves along.</p>
+            <p>Later sections appear as the game moves along.</p>
         </section>;
     };
 
-    const renderPanel = (title: string, children: React.ReactNode) => <section className="board-panel space-y-6">
-        <h2 className="pool-h2">{title}</h2>
+    const renderPanel = (title: string, children: React.ReactNode) => <section className="board-panel card-group space-y-6">
+        <h2 className="card-title !mb-0">{title}</h2>
         {children}
     </section>;
 
     const renderNumber = (label: string, value: number | undefined, onChange: (value: string) => void) => <label key={label} className="min-w-0">
-        <span className="text-sm">{label}</span>
-        <input type="number" min={0} inputMode="numeric" className="pool-input mt-1" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+        <span>{label}</span>
+        <input type="number" min={0} inputMode="numeric" className="pool-input number mt-1" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
     </label>;
 
     const renderQuestion = (q: Question) => {
@@ -306,7 +306,7 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
             }}
         >
             <label className="min-w-[12rem] flex-1">
-                <span className="text-sm font-bold">Host token (required to save results)</span>
+                <span className="font-bold">Host token (required to save results)</span>
                 <input type="password" autoComplete="current-password" className="pool-input mt-1" value={tokenDraft} onChange={(e) => setTokenDraft(e.target.value)} />
             </label>
             <button type="submit" className="board-button">Use token</button>
@@ -315,19 +315,19 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
 
     // One bar, always on screen: what the board has, and what it doesn't have yet.
     const renderSaveBar = () => (
-        <div className="sticky top-0 z-10 space-y-2 border-b border-[--pool-line] bg-[--pool-desk] py-3">
+        <div className="ink-bar top-0 px-3 pb-1 pt-3">
             <div className="flex items-center justify-between gap-3">
                 {saveError
-                    ? <p className="pool-error text-sm" role="alert">Save failed: {saveError}</p>
-                    : <p className="text-sm font-bold" role="status">
+                    ? <p className="font-bold" role="alert">Save failed: {saveError}</p>
+                    : <p className="font-bold" role="status">
                         {saving ? 'Saving…'
                             : isDirty ? `Unsaved changes.${!hostToken ? ' Add the host token to save.' : autoSaveEnabled ? ' Saving in a few seconds.' : ''}`
                             : lastSaved ? `Last saved: ${lastSaved.toLocaleTimeString()}` : 'No changes to save yet'}
                     </p>}
-                <button type="button" className="board-button primary flex-none" onClick={() => saveWinningEntry()} disabled={saving || loadState !== 'loaded' || !hostToken}>Save Now</button>
+                <button type="button" className="board-button flex-none" onClick={() => saveWinningEntry()} disabled={saving || loadState !== 'loaded' || !hostToken}>Save Now</button>
             </div>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" className="h-5 w-5 accent-[--pool-action]" checked={autoSaveEnabled} onChange={(e) => setAutoSaveEnabled(e.target.checked)} />
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                <input type="checkbox" className="h-5 w-5 flex-none accent-[--highlight]" checked={autoSaveEnabled} onChange={(e) => setAutoSaveEnabled(e.target.checked)} />
                 Save automatically, 5 seconds after a change
             </label>
         </div>
@@ -344,13 +344,13 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
     };
 
     const renderSettlement = () => season && renderPanel('Confirm results', <>
-        <p className="pool-muted text-sm">A saved value stays Pending on the board until you check it here. Uncheck it to take a result back.</p>
+        <p className="pool-muted">A saved value stays Pending on the board until you check it here. Uncheck it to take a result back.</p>
         <div className="grid gap-x-4 sm:grid-cols-2">
             {categoriesForSeason(season).map(category => (
                 <label key={category} className="flex min-h-11 cursor-pointer items-center gap-3 py-1.5">
                     <input
                         type="checkbox"
-                        className="h-5 w-5 flex-none accent-[--pool-confirmed]"
+                        className="h-5 w-5 flex-none accent-[--blue]"
                         checked={settled[category] === true}
                         onChange={(e) => setSettled(prev => ({ ...prev, [category]: e.target.checked }))}
                     />

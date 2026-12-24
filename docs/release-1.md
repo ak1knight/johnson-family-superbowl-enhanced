@@ -77,7 +77,7 @@ Verification completed on Node 20.19.5:
 
 The browser rehearsal saved a synthetic entry through the actual entry route into local DynamoDB, followed its receipt link, and reloaded My Picks. It also covered duplicate names, device pins, stale links, delayed prior-year responses, missing results, failed reads with retry, retained form values after failed saves, blocked local storage, keyboard focus, 44 px primary controls, and horizontal overflow at 360 px. Screenshots were inspected after the receipt layout fix. This doesn't replace a screen-reader review or a check of the deployed access boundary.
 
-The starting checkout was `670ad50`. Baseline type checking and production build passed. Baseline lint failed before inspecting files with `TypeError: Converting circular structure to JSON` in the old Next ESLint compatibility loader. The config now uses Next's flat configuration and excludes generated build output. Existing compiler diagnostics in legacy utility/theme files remain warnings; new code uses the default error rules. The build needs access to Google Fonts for DM Sans, Caveat and Barlow Condensed.
+The starting checkout was `670ad50`. Baseline type checking and production build passed. Baseline lint failed before inspecting files with `TypeError: Converting circular structure to JSON` in the old Next ESLint compatibility loader. The config now uses Next's flat configuration and excludes generated build output. Existing compiler diagnostics in legacy utility/theme files remain warnings; new code uses the default error rules. The build needs access to Google Fonts for DM Sans, Shantell Sans and Londrina Solid.
 
 Run the disposable database and browser rehearsal:
 

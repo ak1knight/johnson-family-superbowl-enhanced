@@ -163,11 +163,23 @@ test('one period drives both the table and My Picks; a pending tiebreaker names 
     await page.getByRole('button', { name: 'Pin on this device' }).click();
     await expect(table.getByRole('row', { name: /You/ })).toHaveCount(1);
 
-    await page.getByRole('button', { name: 'Quarter 1', exact: true }).click();
+    await page.getByRole('button', { name: /^Quarter 1/ }).click();
     const quarter = page.getByRole('table', { name: 'Quarter 1 picks' });
     await expect(quarter.getByText('Exact').first()).toBeVisible();
     await expect(quarter.getByText('Winner')).toHaveCount(0);
     await expect(page.getByText(/Waiting on the tiebreaker: Patriots Passing Yards/)).toBeVisible();
     await expect(page.getByRole('region', { name: 'My Picks' }).getByText('Quarter 1 pick')).toBeVisible();
+    await noOverflow(page);
+});
+
+test('a wide screen shows every period at once, and picking one still drives My Picks', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/big_board?year=2026&entry=101');
+    const table = page.getByRole('table', { name: 'Picks for every period' });
+    await expect(table.getByRole('row', { name: /Viewing/ })).toHaveCount(1);
+    await expect(page.getByRole('table', { name: 'Final picks' })).toHaveCount(0);
+    await expect(table.getByText(/^Winner/).first()).toBeVisible();
+    await table.getByRole('button', { name: /^Quarter 2/ }).click();
+    await expect(page.getByRole('region', { name: 'My Picks' }).getByText('Quarter 2 pick')).toBeVisible();
     await noOverflow(page);
 });

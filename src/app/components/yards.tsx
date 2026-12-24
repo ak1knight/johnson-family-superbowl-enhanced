@@ -34,8 +34,8 @@ const Yards = observer(function Yards({ showMissing, onEdit }: { showMissing: bo
     
     return <div className="grid grid-cols-2 gap-4">
         {([[homeTeam, TEAM_INDEX.HOME, formStore.team1Yards], [awayTeam, TEAM_INDEX.AWAY, formStore.team2Yards]] as const).map(([team, index, yards]) => <label key={team.name} className="min-w-0">
-            <span className="flex items-center gap-2">{!!team.icon && <img alt="" className="h-5 w-5 object-contain" src={team.icon} />}{team.name}</span>
-            <input type="number" min={0} inputMode="numeric" className="pool-input mt-1" aria-label={`${team.name} yards`} aria-invalid={showMissing && yards == null} value={yards ?? ''} onChange={e => handleYardsChange(index, e.target.value)} />
+            <span className="font-bold">{team.name}</span>
+            <input type="number" min={0} inputMode="numeric" className="pool-input number mt-1" aria-label={`${team.name} yards`} aria-invalid={showMissing && yards == null} value={yards ?? ''} onChange={e => handleYardsChange(index, e.target.value)} />
         </label>)}
     </div>
 })

@@ -62,22 +62,19 @@ const Scores = observer(function Scores({ showMissing, onEdit }: { showMissing: 
         }, {} as Record<number, string>);
     }, [formStore.year]);
     
-    const numberInput = { type: 'number', min: 0, inputMode: 'numeric', className: 'pool-input mt-1' } as const;
+    const numberInput = { type: 'number', min: 0, inputMode: 'numeric', className: 'pool-input number' } as const;
 
-    return <div className="space-y-6">
-        {periodNames.map((q, j) => <fieldset key={q}>
-            <legend className="font-bold">{q}</legend>
-            <div className="mt-2 grid grid-cols-2 gap-4">
-                {([[homeTeam, TEAM_INDEX.HOME, formStore.team1Scores], [awayTeam, TEAM_INDEX.AWAY, formStore.team2Scores]] as const).map(([team, index, scores]) => <label key={team.name} className="min-w-0">
-                    <span className="flex items-center gap-2">{!!team.icon && <img alt="" className="h-5 w-5 object-contain" src={team.icon} />}{team.name}</span>
-                    <input {...numberInput} aria-label={`${team.name} ${q} score`} aria-invalid={showMissing && scores[j] == null} value={scores[j] ?? ''} onChange={e => handleScoreChange(index, j, e.target.value)} />
-                </label>)}
-            </div>
-            {j !== QUARTERS.FINAL && <label className="mt-3 block">
-                <span className="text-sm">Tiebreaker: {tiebreakerTexts[j] || 'not set for this season'}</span>
+    return <div>
+        <div className="score-grid !border-0 !pb-0 text-center font-bold" aria-hidden="true"><span /><span>{homeTeam.name}</span><span>{awayTeam.name}</span></div>
+        {periodNames.map((q, j) => <div key={q} className="score-grid" role="group" aria-label={q}>
+            <span className="font-bold">{q}</span>
+            {([[homeTeam, TEAM_INDEX.HOME, formStore.team1Scores], [awayTeam, TEAM_INDEX.AWAY, formStore.team2Scores]] as const).map(([team, index, scores]) =>
+                <input key={team.name} {...numberInput} aria-label={`${team.name} ${q} score`} aria-invalid={showMissing && scores[j] == null} value={scores[j] ?? ''} onChange={e => handleScoreChange(index, j, e.target.value)} />)}
+            {j !== QUARTERS.FINAL && <label className="contents">
+                <span className="col-span-2 leading-tight">Tiebreaker: {tiebreakerTexts[j] || 'not set for this season'}</span>
                 <input {...numberInput} aria-label={`${q} tiebreaker`} aria-invalid={showMissing && formStore.tiebreakers[j] == null} value={formStore.tiebreakers[j] ?? ''} onChange={e => handleTiebreakerChange(j, e.target.value)} />
             </label>}
-        </fieldset>)}
+        </div>)}
     </div>
 })
 

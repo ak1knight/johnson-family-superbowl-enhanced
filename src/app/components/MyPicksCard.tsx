@@ -3,7 +3,6 @@
 import { periodNames, type PeriodName } from '../../data/formdata';
 import { confirmedScore, confirmedTiebreaker, difference, propOutcome, propTotals, scalarOutcome, scoreOutcome, scorePair, shortId, type BoardEntry, type DistanceOutcome, type Snapshot } from '../../data/scoring';
 import type { Season } from '../../data/seasons';
-import { PlayerName } from './pool/CardboardBoard';
 
 export function pairText(pair: [number, number] | null) { return pair ? `${pair[0]} – ${pair[1]}` : 'Missing prediction'; }
 
@@ -30,23 +29,23 @@ export default function MyPicksCard({ season, snapshot, period, selected, onSele
     const outcome = selected ? scoreOutcome(snapshot, season, selected, period) : null;
     const parts = selected && outcome && !outcome.pending && outcome.distance ? distanceParts(snapshot, season, selected, period) : null;
     return <section className="board-panel board-side space-y-3" aria-labelledby="my-picks-title">
-        <h2 id="my-picks-title" className="pool-h2">My Picks</h2>
+        <h2 id="my-picks-title" className="card-title">My Picks</h2>
         <div>
-            <label className="pool-muted block text-sm" htmlFor="my-entry">Choose your entry</label>
+            <label className="pool-muted block" htmlFor="my-entry">Choose your entry</label>
             <select id="my-entry" className="board-select mt-1 w-full" value={selected?.id ?? ''} onChange={e => onSelect(e.target.value)}>
                 <option value="">Select an entry for {season.year}</option>
                 {snapshot.entries.map(entry => <option key={entry.id} value={entry.id}>{entry.prediction.name} · #{shortId(entry.id)}</option>)}
             </select>
         </div>
-        {!selected || !outcome ? <p className="pool-muted text-sm">Find your name to see how you’re doing. If two people share a name, check the entry number.</p> : <>
+        {!selected || !outcome ? <p className="pool-muted">Find your name to see how you’re doing. If two people share a name, check the entry number.</p> : <>
             <dl className="pool-rows">
                 <div><dt>{period} pick</dt><dd>{pairText(scorePair(selected.prediction, season, period))}</dd></div>
                 <div><dt>Result</dt><dd>{outcomeText(outcome)}</dd></div>
                 <div><dt>Prop points</dt><dd>{totals!.points}{totals!.pending > 0 && <span className="pool-muted block text-sm font-normal">{totals!.pending} pending</span>}</dd></div>
             </dl>
-            {parts && <p className="text-sm">{parts}</p>}
+            {parts && <p>{parts}</p>}
             <a className="board-button primary w-full" href="#breakdown">See every pick</a>
-            <div className="flex flex-wrap gap-2 text-sm">
+            <div className="flex flex-wrap gap-2">
                 <button className="board-button flex-1" onClick={onPin}>{pinned ? 'Unpin from this device' : 'Pin on this device'}</button>
                 <button className="board-button flex-1" onClick={() => onSelect('')}>Clear selection</button>
             </div>
@@ -60,8 +59,8 @@ export function PicksBreakdown({ season, snapshot, selected }: { season: Season;
     const anthem = scalarOutcome(snapshot, selected, 'anthem');
     return <section id="breakdown" className="board-panel board-full scroll-mt-4 space-y-5" aria-labelledby="breakdown-title">
         <div>
-            <h2 id="breakdown-title"><PlayerName name={selected.prediction.name} /></h2>
-            <p className="pool-muted text-sm">Every pick on entry #{selected.id}. Scores read {season.teams.map(t => t.name).join(' – ')}.</p>
+            <h2 id="breakdown-title" className="card-title">{selected.prediction.name}’s picks</h2>
+            <p className="pool-muted">Every pick on entry #{selected.id}. Scores read {season.teams.map(t => t.name).join(' – ')}.</p>
         </div>
         <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             {periodNames.map(period => {
@@ -99,9 +98,9 @@ export function PicksBreakdown({ season, snapshot, selected }: { season: Season;
                 {season.questions.map((q, i) => {
                     if (i === 0 || !q.options) return null;
                     const outcome = propOutcome(snapshot, season, selected, i);
-                    return <li key={i} className="flex items-baseline justify-between gap-4 border-b border-[--pool-line] py-2">
-                        <span className="min-w-0"><span className="block">{q.short}</span><span className="pool-muted block text-sm">Picked {outcome.predicted ?? 'nothing'}{outcome.actual && `. Actual: ${outcome.actual}`}</span></span>
-                        <span className={`text-right font-bold ${outcome.status === 'Correct' ? 'confirmed-result whitespace-nowrap' : ''}`}>{outcome.status === 'Correct' ? `+${outcome.points} pts` : outcome.status}</span>
+                    return <li key={i} className="flex items-baseline justify-between gap-4 border-b border-[--card-line] py-2">
+                        <span className="min-w-0"><span className="block">{q.short}</span><span className="block">Picked <span className="written">{outcome.predicted ?? 'nothing'}</span>{outcome.actual && `. Actual: ${outcome.actual}`}</span></span>
+                        <span className={`flex-none text-right font-bold ${outcome.status === 'Correct' ? 'confirmed-result whitespace-nowrap' : ''}`}>{outcome.status === 'Correct' ? `+${outcome.points} pts` : outcome.status}</span>
                     </li>;
                 })}
             </ul>
