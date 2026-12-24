@@ -1,7 +1,7 @@
 import { makeAutoObservable, computed } from "mobx"
 import { createContext } from "react"
 import { Entry, TeamName, TeamScore, getHomeTeam, getAwayTeam, isValidYear } from "./formdata";
-import { anthemSeconds } from "./entry-validation";
+import { anthemSeconds, record } from "./entry-validation";
 
 // Constants for better type safety
 export const QUARTERS = {
@@ -108,10 +108,10 @@ export class FormStore {
 
     validateTeamScores(teamIndex: 0 | 1): string | null {
         const scores = teamIndex === TEAM_INDEX.HOME ? this.team1Scores : this.team2Scores;
-        const teamName = teamIndex === TEAM_INDEX.HOME ? "Team 1" : "Team 2";
+        const teamName = this.getTeam(teamIndex).name;
         
         if (scores.some(s => s == null)) {
-            return `All quarter scores are required for ${teamName}`;
+            return `Enter all four scores for the ${teamName}.`;
         }
         return null;
     }
@@ -119,7 +119,7 @@ export class FormStore {
     validateTiebreakers(): string | null {
         // Only first 3 tiebreakers are required (Final is optional)
         if (this.tiebreakers.slice(0, 3).some(t => t == null)) {
-            return "Tiebreakers for quarters 1-3 are required";
+            return "Enter a tiebreaker for each of the first three quarters.";
         }
         return null;
     }
@@ -155,8 +155,8 @@ export class FormStore {
         const tiebreakerError = this.validateTiebreakers();
         if (tiebreakerError) errors.tiebreakers = tiebreakerError;
 
-        if (this.team1Yards == null) errors.team1Yards = 'Enter yards for Team 1.';
-        if (this.team2Yards == null) errors.team2Yards = 'Enter yards for Team 2.';
+        if (this.team1Yards == null) errors.team1Yards = `Enter yards for the ${this.homeTeam.name}.`;
+        if (this.team2Yards == null) errors.team2Yards = `Enter yards for the ${this.awayTeam.name}.`;
 
         // Validate questions
         questions.forEach((q, index) => {
@@ -175,6 +175,36 @@ export class FormStore {
     // Legacy getter for backward compatibility
     get readyToSubmit() {
         return this.isValid();
+    }
+
+    // What someone has typed so far. JSON-safe, so it can be kept on the device until they submit.
+    get draft() {
+        return {
+            name: this.name,
+            team1Scores: [...this.team1Scores], team2Scores: [...this.team2Scores], tiebreakers: [...this.tiebreakers],
+            team1Yards: this.team1Yards, team2Yards: this.team2Yards,
+            answers: [...this.questionAnswers],
+        };
+    }
+
+    get hasDraft() {
+        return [this.name, ...this.questionAnswers].some(text => Boolean(text?.trim()))
+            || [...this.team1Scores, ...this.team2Scores, ...this.tiebreakers, this.team1Yards, this.team2Yards].some(n => n != null);
+    }
+
+    // Device storage can hold anything, so bad values come back as blanks.
+    restoreDraft(value: unknown) {
+        const saved = record(value);
+        const list = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
+        const number = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : undefined;
+        const scores = (v: unknown) => [0, 1, 2, 3].map(i => number(list(v)[i])) as ScoreArray;
+        this.name = typeof saved.name === 'string' ? saved.name : '';
+        this.team1Scores = scores(saved.team1Scores);
+        this.team2Scores = scores(saved.team2Scores);
+        this.tiebreakers = scores(saved.tiebreakers);
+        this.team1Yards = number(saved.team1Yards);
+        this.team2Yards = number(saved.team2Yards);
+        this.questionAnswers = list(saved.answers).map(a => typeof a === 'string' ? a : '');
     }
 
     // Helper methods for setting scores with type safety

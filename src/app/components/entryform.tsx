@@ -1,26 +1,18 @@
-import React, { FormEvent, useContext, useState } from 'react';
+import React, { FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import EntryReceipt from './EntryReceipt';
 import { getSeason } from '../../data/seasons';
 import { validateEntry } from '../../data/entry-validation';
-import Card from "./card";
 import Scores from './scores';
 import Yards from './yards';
 import { Question } from "../../data/formdata";
 import { FormContext, ValidationErrors } from '@/data/form-context';
-import Image from 'next/image';
+import ChoiceField from './pool/ChoiceField';
 import { observer } from 'mobx-react';
-import { useDebouncedCallback, usePerformanceMonitor } from '../../utils/performance';
+import { usePerformanceMonitor } from '../../utils/performance';
 
 
-// let formData = {};
-
-// teams[2023].forEach(t => {
-//     formData[t.name] = { yards: '' }
-//     periodNames.forEach(q => {
-//         formData[t.name][q] = { score: '' };
-//         formData[q] = { tiebreaker: '' }
-//     })
-// });
+// Client and server name their errors differently; both need to land on a section that exists.
+const sectionFor = (key: string) => key === 'name' || key.startsWith('question_') ? key : /yards$/i.test(key) ? 'yards' : 'scores';
 
 type EntryFormProps = {
     year: number,
@@ -49,18 +41,20 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
         return Object.keys(errors).length === 0;
     };
 
-    // Helper function to clear specific validation error with debouncing (validation only)
-    const clearValidationError = useDebouncedCallback((errorKey: string) => {
-        if (validationErrors[errorKey]) {
-            const newErrors = {...validationErrors};
-            delete newErrors[errorKey];
-            setValidationErrors(newErrors);
-        }
-    }, 150);
+    // After an edit, drop that section's errors that no longer apply. Answers still missing keep theirs.
+    const recheck = (section: string) => setValidationErrors(previous => {
+        const current = formStore.getValidationErrors(questions);
+        return Object.fromEntries(Object.entries(previous).filter(([key]) => sectionFor(key) !== section || current[key]));
+    });
 
-    // Debounced form validation for real-time feedback
-
-    // Pre-compute question validations at the top level to avoid hooks rule violations
+    // Each failed submit moves to the error list, which would otherwise open below the screen on a phone.
+    const errorList = useRef<HTMLDivElement>(null);
+    const [failedAttempts, setFailedAttempts] = useState(0);
+    useEffect(() => {
+        if (!failedAttempts) return;
+        errorList.current?.focus({ preventScroll: true });
+        errorList.current?.scrollIntoView({ block: 'start' });
+    }, [failedAttempts]);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -68,6 +62,7 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
         setSubmitError(null);
         
         if (!isAdmin && !validateForm()) {
+            setFailedAttempts(n => n + 1);
             return;
         }
 
@@ -85,7 +80,10 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
 
             if (!response.ok) {
                 const errorData = await response.json();
-                if (errorData.errors) setValidationErrors(errorData.errors);
+                if (errorData.errors) {
+                    setValidationErrors(errorData.errors);
+                    setFailedAttempts(n => n + 1);
+                }
                 throw new Error(errorData.error || 'Failed to submit entry');
             }
 
@@ -108,233 +106,67 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
 
     if (receipt) return <EntryReceipt {...receipt} />;
 
-    return <form data-spy="scroll" className='flex flex-col gap-2' data-target="#form-sidebar" data-offset="0" onSubmit={handleSubmit}>
-        {submitError && (
-            <div className="alert alert-error mb-4" role="alert">
-                <svg xmlns="http://www.w3.org/2000/svg" className="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                <span>{submitError}</span>
-            </div>
-        )}
-        
-        {Object.keys(validationErrors).length > 0 && <div className="alert alert-error block" role="alert"><p>Please fix these answers:</p><ul className="list-inside list-disc">{Object.entries(validationErrors).map(([key, message]) => <li key={key}>{message}</li>)}</ul></div>}
-        <Card
-            variant="glass"
-            title="Quarter Scores Prediction"
-            isComplete={formStore.team1Scores.length > 0 && formStore.team2Scores.length > 0 && !formStore.team1Scores.includes(undefined) && !formStore.team2Scores.includes(undefined) && !formStore.tiebreakers.slice(0, 3).includes(undefined)}
-            icon={
-                <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center">
-                    <span className="text-primary">🏈</span>
-                </div>
-            }
-        >
-            <Scores />
-            {validationErrors.team1Scores && (
-                <div className="text-error text-sm mt-2">⚠️ {validationErrors.team1Scores}</div>
-            )}
-            {validationErrors.team2Scores && (
-                <div className="text-error text-sm mt-2">⚠️ {validationErrors.team2Scores}</div>
-            )}
-        </Card>
-        
-        <Card
-            variant="glass"
-            title="Yardage Predictions"
-            isComplete={formStore.team1Yards !== undefined && formStore.team2Yards !== undefined}
-            icon={
-                <div className="w-6 h-6 rounded-full bg-secondary/20 flex items-center justify-center">
-                    <span className="text-secondary">📏</span>
-                </div>
-            }
-        >
-            <Yards />
-            {validationErrors.tiebreakers && (
-                <div className="text-error text-sm mt-2">⚠️ {validationErrors.tiebreakers}</div>
-            )}
-        </Card>
-        
-        {questions.map((q, i) => <Card
-            key={i}
-            id={`${q.question.toLowerCase().replace(/( |\W)/g, '')}`}
-            title={<span>{q.question} <span className="text-error">*</span></span>}
-            extrainfo={q.extrainfo}
-            variant="glass"
-            isComplete={!!formStore.questionAnswers[i]?.trim()}
-            isActive={validationErrors[`question_${i}`] ? true : false}
-            icon={
-                <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center">
-                    <span className="text-primary text-xs font-bold">{i + 1}</span>
-                </div>
-            }
-        >
-            { q.options ?
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
-                    {q.options.map((option, index) => {
-                        const isSelected = formStore.questionAnswers[i] === option.name;
-                        return (
-                            <div key={index} className="relative">
-                                <button
-                                    type="button"
-                                    name={option.name}
-                                    className={`
-                                        w-full p-4 min-h-24 rounded-lg border-2 transition-all duration-200
-                                        flex justify-center justify-items-center items-center flex-wrap text-center
-                                        ${isSelected
-                                            ? 'bg-primary text-primary-content border-primary shadow-lg scale-105'
-                                            : 'bg-base-200 hover:bg-base-300 border-base-300 hover:border-primary/50 hover:shadow-md'
-                                        }
-                                        ${validationErrors[`question_${i}`] ? 'border-error' : ''}
-                                    `}
-                                    onClick={() => {
-                                        formStore.setQuestionAnswer(i, option.name);
-                                        clearValidationError(`question_${i}`);
-                                    }}
-                                >
-                                    {/* Selected indicator */}
-                                    {isSelected && (
-                                        <div className="absolute top-2 right-2">
-                                            <svg className="w-6 h-6 text-primary-content" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                                            </svg>
-                                        </div>
-                                    )}
-                                    
-                                    {/* Image */}
-                                    {!!option.image && (
-                                        <div className='h-16 w-16 relative mb-2 flex-initial'>
-                                            <Image
-                                                alt="option"
-                                                src={option.image}
-                                                className="object-contain"
-                                                fill
-                                            />
-                                        </div>
-                                    )}
-                                    
-                                    {/* Embed */}
-                                    {!!option.embed && (
-                                        <div className="w-full mb-2">
-                                            <div className="aspect-video">
-                                                <iframe
-                                                    className="w-full h-full rounded"
-                                                    src={option.embed}
-                                                ></iframe>
-                                            </div>
-                                        </div>
-                                    )}
-                                    
-                                    {/* Text content */}
-                                    <div className="text-lg font-medium flex-grow">
-                                        {option.name} - {option.score}
-                                    </div>
-                                </button>
-                            </div>
-                        );
-                    })}
-                </div> :
-                <div>
-                    <input
-                        type="text"
-                        value={formStore.questionAnswers[i]}
-                        className={`input input-bordered w-full bg-base-200 focus:bg-primary focus:text-primary-content ${validationErrors[`question_${i}`] ? 'border-error' : ''}`}
-                        placeholder={q.config?.placeholder ?? "Enter your answer..."}
-                        aria-label={q.short}
-                        onChange={(e) => {
-                            formStore.setQuestionAnswer(i, e.target.value);
-                            clearValidationError(`question_${i}`);
-                        }}
-                        {...q.config}
-                    />
-                    {validationErrors[`question_${i}`] && (
-                        <div className="text-error text-sm mt-1">⚠️ {validationErrors[`question_${i}`]}</div>
-                    )}
-                </div>
-            }
-            {validationErrors[`question_${i}`] && q.options && (
-                <div className="text-error text-sm mt-2">⚠️ {validationErrors[`question_${i}`]}</div>
-            )}
-        </Card>)}
-        
-        <Card
-            title={<span>Enter Your Name <span className="text-error">*</span></span>}
-            variant="elevated"
-            isComplete={!!formStore.name.trim()}
-            icon={
-                <div className="w-6 h-6 rounded-full bg-accent/20 flex items-center justify-center">
-                    <span className="text-accent">👤</span>
-                </div>
-            }
-        >
-            <div className="flex flex-col md:flex-row gap-4">
-                <div className="flex-1">
-                    <div className="relative">
-                        <input
-                            type="text"
-                            value={formStore.name}
-                            className={`w-full input input-bordered input-lg bg-base-200/50 text-xl focus:bg-base-200 transition-all duration-200 ${validationErrors.name ? 'border-error focus:border-error' : 'focus:border-primary'} ${formStore.name.trim() ? 'border-success' : ''}`}
-                            name="name"
-                            aria-label="Your name"
-                            placeholder="Enter your full name..."
-                            onChange={(e) => {
-                                formStore.name = e.target.value;
-                                clearValidationError('name');
-                            }}
-                        />
-                        {formStore.name.trim() && (
-                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-success">
-                                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                                </svg>
-                            </div>
-                        )}
-                    </div>
-                    {validationErrors.name && (
-                        <div className="text-error text-sm mt-2 flex items-center gap-1">
-                            <span>⚠️</span>
-                            <span>{validationErrors.name}</span>
-                        </div>
-                    )}
-                </div>
-                
-                <div className="flex-shrink-0">
-                    <button
-                        type="submit"
-                        className={`btn btn-primary btn-lg w-full md:w-auto px-8 ${isSubmitting ? 'loading' : ''} ${formStore.isValid(questions) && Object.keys(validationErrors).length === 0 ? 'btn-success' : ''}`}
-                        disabled={isSubmitting}
-                    >
-                        {isSubmitting ? (
-                            <>
-                                <span className="loading loading-spinner loading-sm"></span>
-                                Submitting Entry...
-                            </>
-                        ) : formStore.isValid(questions) && Object.keys(validationErrors).length === 0 ? (
-                            <>
-                                <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                Submit Entry
-                            </>
-                        ) : (
-                            <>
-                                <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                                </svg>
-                                Submit Entry
-                            </>
-                        )}
-                    </button>
-                </div>
-            </div>
-            
-            {/* Completion status */}
-            {formStore.isValid(questions) && Object.keys(validationErrors).length === 0 && (
-                <div className="mt-4 p-3 bg-success/10 border border-success/20 rounded-lg flex items-center gap-2">
-                    <svg className="w-5 h-5 text-success" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                    </svg>
-                    <span className="text-success font-medium text-sm">Ready to submit! All fields completed.</span>
-                </div>
-            )}
-        </Card>
+    const fieldErrors = (...keys: string[]) => keys.filter(key => validationErrors[key]).map(key => <p key={key} className="pool-error mt-3">{validationErrors[key]}</p>);
+
+    const hasErrors = (section: string) => Object.keys(validationErrors).some(key => sectionFor(key) === section);
+
+    // "Go" on a phone keyboard would otherwise submit a half-finished sheet, and picks can't be changed afterwards.
+    const ignoreEnter = (event: React.KeyboardEvent) => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault(); };
+
+    return <form className="space-y-5" noValidate onKeyDown={ignoreEnter} onSubmit={handleSubmit}>
+        <section id="name" className="board-panel scroll-mt-4">
+            <label className="card-title" htmlFor="entry-name">Your name</label>
+            <input
+                id="entry-name" type="text" name="name" autoComplete="name" className="pool-input"
+                aria-invalid={!!validationErrors.name}
+                value={formStore.name}
+                onChange={(e) => {
+                    formStore.name = e.target.value;
+                    recheck('name');
+                }}
+            />
+            {fieldErrors('name')}
+        </section>
+
+        <section id="scores" className="board-panel scroll-mt-4">
+            <h2 className="card-title">Score at the end of each period</h2>
+            <p className="pool-muted mb-2">Closest to both scores wins. The tiebreaker settles ties.</p>
+            <Scores showMissing={hasErrors('scores')} onEdit={() => recheck('scores')} />
+            {fieldErrors('team1Scores', 'team2Scores', 'tiebreakers')}
+        </section>
+
+        <section id="yards" className="board-panel scroll-mt-4">
+            <h2 className="card-title">Total yards for the game</h2>
+            <Yards showMissing={hasErrors('yards')} onEdit={() => recheck('yards')} />
+            {fieldErrors('team1Yards', 'team2Yards')}
+        </section>
+
+        {questions.map((q, i) => {
+            const key = `question_${i}`;
+            const answer = (value: string) => {
+                formStore.setQuestionAnswer(i, value);
+                recheck(key);
+            };
+            return <section key={i} id={key} className="board-panel scroll-mt-4">
+                {q.options ? <ChoiceField question={q} value={formStore.questionAnswers[i]} onChange={answer} error={validationErrors[key]} /> : <>
+                    <label className="card-title" htmlFor={`${key}-input`}>{q.question}</label>
+                    {q.extrainfo && <p className="pool-muted mb-3">{q.extrainfo}</p>}
+                    <input id={`${key}-input`} type="text" className="pool-input" aria-invalid={!!validationErrors[key]}
+                        value={formStore.questionAnswers[i] ?? ''} placeholder={q.config?.placeholder} onChange={(e) => answer(e.target.value)} />
+                    {fieldErrors(key)}
+                </>}
+            </section>;
+        })}
+
+        <section id="submit" className="board-panel scroll-mt-4 space-y-4">
+            {submitError && <p className="pool-error" role="alert">{submitError}</p>}
+            {Object.keys(validationErrors).length > 0 && <div ref={errorList} tabIndex={-1} role="group" aria-labelledby="error-list-title" className="scroll-mt-4">
+                <p id="error-list-title" className="font-bold">Fix these and submit again. Your other answers are safe.</p>
+                <ul className="mt-2 list-disc pl-5">{Object.entries(validationErrors).map(([key, message]) => <li key={key}><a className="pool-error inline-block py-1.5 underline" href={`#${sectionFor(key)}`}>{message}</a></li>)}</ul>
+            </div>}
+            <button type="submit" className="board-button primary w-full text-lg" disabled={isSubmitting}>{isSubmitting ? 'Submitting your picks…' : 'Submit picks'}</button>
+            <p className="pool-muted">You can’t change picks after you submit. Everyone in the family can see them on the board.</p>
+        </section>
     </form>
 })
 

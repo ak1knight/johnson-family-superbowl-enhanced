@@ -1,29 +1,20 @@
 'use client';
 
-import { entryState, type Season } from '../../data/seasons';
+import type { ReactNode } from 'react';
+import type { Season } from '../../data/seasons';
+import { Lettering } from './pool/Marker';
 
-export default function BigBoardHero({ season, availableYears, onYearChange, totalEntries }: {
-    season: Season; availableYears: number[]; onYearChange: (year: number) => void; totalEntries?: number;
+// On a phone the season sits beside the tabs; with room, it's lettered big beside the title.
+export default function BigBoardHero({ season, availableYears, onYearChange, children }: {
+    season: Season; availableYears: number[]; onYearChange: (year: number) => void; children?: ReactNode;
 }) {
-    const state = entryState(season);
-    return <header className="space-y-4 border-b border-white/20 pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="board-eyebrow">Johnson family watch party</p>
-            <label className="flex items-center gap-2 text-sm">Season
-                <select className="board-select" value={season.year} onChange={e => onYearChange(Number(e.target.value))}>
-                    {[...availableYears].reverse().map(year => <option key={year} value={year}>{year}</option>)}
-                </select>
-            </label>
-        </div>
-        <h1 className="text-2xl font-bold sm:text-4xl">Charlie’s Big Board</h1>
-        <div className="flex flex-wrap items-center gap-2 text-lg">
-            {season.teams.map((team, i) => <span key={team.name} className="flex items-center gap-2">
-                {i === 1 && <span className="text-sm text-slate-300">vs</span>}
-                <span className={`rounded border-l-4 px-3 py-1 ${i === 0 ? 'border-primary' : 'border-secondary'}`}>{team.name}</span>
-            </span>)}
-        </div>
-        <p className="text-sm text-slate-300">{state === 'open' ? 'Entries open' : state === 'upcoming' ? 'Entries open soon' : state === 'closed' ? 'Entries locked' : season.resultsMode === 'legacy' ? 'Archive · Entries closed' : 'Entries not open'}
-            {totalEntries !== undefined && ` · ${totalEntries} ${totalEntries === 1 ? 'entry' : 'entries'}`}
-        </p>
+    return <header className="board-head">
+        <Lettering>Charlie’s Big Board</Lettering>
+        <div className="flex items-center gap-4 min-[900px]:order-last min-[900px]:col-span-2">{children}</div>
+        <label><span className="sr-only">Season</span>
+            <select className="season-select" value={season.year} onChange={e => onYearChange(Number(e.target.value))}>
+                {[...availableYears].reverse().map(year => <option key={year} value={year}>{year}</option>)}
+            </select>
+        </label>
     </header>;
 }

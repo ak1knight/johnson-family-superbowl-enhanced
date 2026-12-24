@@ -1,6 +1,7 @@
+'use client';
+
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter } from "next/navigation";
-import Card from "./card";
+import ChoiceField from "./pool/ChoiceField";
 import { Question, periodNames, teams, TeamName } from "../../data/formdata";
 import { categoriesForSeason, getSeason, type Category } from "../../data/seasons";
 import { periodKey, toStoredResults, type LiveWinningEntry } from "../../data/results-form";
@@ -34,7 +35,6 @@ type LiveWinningEntryFormProps = {
 };
 
 const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, questions }) => {
-    const router = useRouter();
     const [winningEntry, setWinningEntry] = useState<LiveWinningEntry>({});
     const [gamePhase, setGamePhase] = useState<GamePhase>('pre-game');
     const [autoSaveEnabled, setAutoSaveEnabled] = useState(true);
@@ -219,350 +219,82 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
     };
 
     const renderGamePhaseSelector = () => {
-        const phases: { phase: GamePhase; label: string; icon: string }[] = [
-            { phase: 'pre-game', label: 'Pre-Game', icon: '🏟️' },
-            { phase: 'q1', label: 'Quarter 1', icon: '1️⃣' },
-            { phase: 'q2', label: 'Quarter 2', icon: '2️⃣' },
-            { phase: 'halftime', label: 'Halftime', icon: '🎤' },
-            { phase: 'q3', label: 'Quarter 3', icon: '3️⃣' },
-            { phase: 'q4', label: 'Quarter 4', icon: '4️⃣' },
-            { phase: 'post-game', label: 'Post-Game', icon: '🏆' },
+        const phases: { phase: GamePhase; label: string }[] = [
+            { phase: 'pre-game', label: 'Pregame' },
+            { phase: 'q1', label: 'Q1' },
+            { phase: 'q2', label: 'Q2' },
+            { phase: 'halftime', label: 'Half' },
+            { phase: 'q3', label: 'Q3' },
+            { phase: 'q4', label: 'Q4' },
+            { phase: 'post-game', label: 'Final' },
         ];
-
-        return (
-            <div className="sticky top-4 z-40 bg-base-100/95 backdrop-blur-sm rounded-2xl shadow-lg border border-base-300 p-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
-                {/* Header */}
-                <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-lg font-semibold text-base-content">Game Phase</h3>
-                    <div className="text-sm text-base-content/70">
-                        Live Controls
-                    </div>
-                </div>
-
-                {/* Current Phase Indicator */}
-                <div className="mb-4 p-3 bg-primary/10 rounded-lg border border-primary/20">
-                    <div className="flex items-center gap-3">
-                        <span className="text-2xl">
-                            {phases.find(p => p.phase === gamePhase)?.icon}
-                        </span>
-                        <div>
-                            <div className="font-medium text-primary">
-                                {phases.find(p => p.phase === gamePhase)?.label}
-                            </div>
-                            <div className="text-xs text-primary/70">
-                                Currently Active
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Phase List */}
-                <div className="space-y-2">
-                    {phases.map((phaseData, index) => {
-                        const isActive = gamePhase === phaseData.phase;
-                        const isPast = phases.findIndex(p => p.phase === gamePhase) > index;
-                        
-                        return (
-                            <button
-                                key={phaseData.phase}
-                                type="button"
-                                className={`w-full flex items-center gap-3 p-3 rounded-lg transition-all duration-200 text-left ${
-                                    isActive
-                                        ? 'bg-primary text-primary-content shadow-md'
-                                        : isPast
-                                        ? 'bg-success/20 text-success hover:bg-success/30'
-                                        : 'bg-base-200 text-base-content/70 hover:bg-base-300'
-                                }`}
-                                onClick={() => setGamePhase(phaseData.phase)}
-                            >
-                                {/* Phase Icon */}
-                                <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 ${
-                                    isActive
-                                        ? 'bg-primary-content/20 text-primary-content'
-                                        : isPast
-                                        ? 'bg-success text-success-content'
-                                        : 'bg-base-300 text-base-content/60'
-                                }`}>
-                                    {isPast && !isActive ? (
-                                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                                        </svg>
-                                    ) : (
-                                        <span className="text-sm">{phaseData.icon}</span>
-                                    )}
-                                </div>
-
-                                {/* Phase Name */}
-                                <span className="text-sm font-medium flex-1">
-                                    {phaseData.label}
-                                </span>
-
-                                {/* Status Indicator */}
-                                {isActive && (
-                                    <div className="ml-auto">
-                                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-primary-content/20 text-primary-content">
-                                            Active
-                                        </span>
-                                    </div>
-                                )}
-                                {isPast && !isActive && (
-                                    <div className="ml-auto">
-                                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-success/20 text-success">
-                                            Complete
-                                        </span>
-                                    </div>
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
-
-                {/* Game Status */}
-                <div className="mt-4 pt-4 border-t border-base-300">
-                    <div className="flex items-center gap-2 p-3 bg-info/10 rounded-lg border border-info/20">
-                        <svg className="w-5 h-5 text-info" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-                        </svg>
-                        <span className="text-sm font-medium text-info">
-                            Sections unlock as you progress through game phases
-                        </span>
-                    </div>
-                </div>
+        return <section className="space-y-2">
+            <h2 className="font-bold" id="phase-label">Where’s the game?</h2>
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7" role="group" aria-labelledby="phase-label">
+                {phases.map(({ phase, label }) => <button key={phase} type="button" className="board-button !px-1" aria-pressed={gamePhase === phase} onClick={() => setGamePhase(phase)}>{label}</button>)}
             </div>
-        );
+            <p>Later sections appear as the game moves along.</p>
+        </section>;
     };
 
-    const renderPreGameSection = () => {
-        // Question 0 is the anthem, which has its own input above.
-        const preGameQuestions = questions.filter((q, i) => i > 0 && q.gamePhase === 'pre-game');
-        
-        return (
-            <Card title="Pre-Game Events">
-                <div className="space-y-4">
-                    <div>
-                        <label className="label">
-                            <span className="label-text font-medium">National Anthem Time (M:SS)</span>
-                        </label>
-                        <input
-                            type="text"
-                            className="input input-bordered w-full h-12 text-lg"
-                            placeholder="1:45"
-                            value={winningEntry.anthemTime || ''}
-                            onChange={(e) => setWinningEntry(prev => ({ ...prev, anthemTime: e.target.value }))}
-                        />
-                    </div>
-                    
-                    {/* Render pre-game questions */}
-                    {preGameQuestions.map((q) => {
-                        const actualIndex = questions.indexOf(q);
-                        return (
-                            <div key={actualIndex}>
-                                <label className="label">
-                                    <span className="label-text font-medium">{q.question}</span>
-                                </label>
-                                {q.extrainfo && (
-                                    <div className="text-sm text-gray-600 mb-2">{q.extrainfo}</div>
-                                )}
-                                {q.options ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        {q.options.map(option => (
-                                            <button
-                                                key={option.name}
-                                                type="button"
-                                                className={`btn h-auto p-3 ${
-                                                    winningEntry.questionAnswers?.[actualIndex] === option.name
-                                                        ? 'btn-primary'
-                                                        : 'btn-outline'
-                                                } text-left`}
-                                                onClick={() => updateQuestionAnswer(actualIndex, option.name)}
-                                            >
-                                                <div className="flex flex-col">
-                                                    <span className="font-medium">{option.name}</span>
-                                                    <span className="text-sm opacity-70">{option.score} pts</span>
-                                                </div>
-                                            </button>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <input
-                                        type="text"
-                                        className="input input-bordered w-full h-12 text-lg"
-                                        placeholder={q.config?.placeholder || "Enter answer..."}
-                                        value={winningEntry.questionAnswers?.[actualIndex] || ''}
-                                        onChange={(e) => updateQuestionAnswer(actualIndex, e.target.value)}
-                                    />
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            </Card>
-        );
+    const renderPanel = (title: string, children: React.ReactNode) => <section className="board-panel card-group space-y-6">
+        <h2 className="card-title !mb-0">{title}</h2>
+        {children}
+    </section>;
+
+    const renderNumber = (label: string, value: number | undefined, onChange: (value: string) => void) => <label key={label} className="min-w-0">
+        <span>{label}</span>
+        <input type="number" min={0} inputMode="numeric" className="pool-input number mt-1" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+    </label>;
+
+    const renderQuestion = (q: Question) => {
+        const index = questions.indexOf(q);
+        const answer = winningEntry.questionAnswers?.[index];
+        if (q.options) return <ChoiceField key={index} question={q} value={answer} onChange={(value) => updateQuestionAnswer(index, value)} />;
+        return <label key={index} className="block">
+            <span className="font-bold">{q.question}</span>
+            <input type="text" className="pool-input mt-1" placeholder={q.config?.placeholder} value={answer || ''} onChange={(e) => updateQuestionAnswer(index, e.target.value)} />
+        </label>;
     };
+
+    // Question 0 is the anthem, which has its own input.
+    const renderPreGameSection = () => renderPanel('Before kickoff', <>
+        <label className="block">
+            <span className="font-bold">National anthem time (M:SS)</span>
+            <input type="text" className="pool-input mt-1" placeholder="1:45" value={winningEntry.anthemTime || ''}
+                onChange={(e) => setWinningEntry(prev => ({ ...prev, anthemTime: e.target.value }))} />
+        </label>
+        {questions.filter((q, i) => i > 0 && q.gamePhase === 'pre-game').map(renderQuestion)}
+    </>);
 
     const renderQuestionsByPhase = (phase: 'q1' | 'q2' | 'q3' | 'q4' | 'halftime' | 'post-game') => {
         const phaseQuestions = questions.filter(q => q.gamePhase === phase);
         if (phaseQuestions.length === 0) return null;
-
-        const phaseNames = {
-            'q1': 'First Quarter',
-            'q2': 'Second Quarter',
-            'q3': 'Third Quarter',
-            'q4': 'Fourth Quarter',
-            'halftime': 'Halftime',
-            'post-game': 'Post-Game'
-        };
-
-        return (
-            <Card title={`${phaseNames[phase]} Questions`}>
-                <div className="space-y-4">
-                    {phaseQuestions.map((q) => {
-                        const actualIndex = questions.indexOf(q);
-                        return (
-                            <div key={actualIndex}>
-                                <label className="label">
-                                    <span className="label-text font-medium">{q.question}</span>
-                                </label>
-                                {q.extrainfo && (
-                                    <div className="text-sm text-gray-600 mb-2">{q.extrainfo}</div>
-                                )}
-                                {q.options ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        {q.options.map(option => (
-                                            <button
-                                                key={option.name}
-                                                type="button"
-                                                className={`btn h-auto p-3 ${
-                                                    winningEntry.questionAnswers?.[actualIndex] === option.name
-                                                        ? 'btn-primary'
-                                                        : 'btn-outline'
-                                                } text-left`}
-                                                onClick={() => updateQuestionAnswer(actualIndex, option.name)}
-                                            >
-                                                <div className="flex flex-col">
-                                                    <span className="font-medium">{option.name}</span>
-                                                    <span className="text-sm opacity-70">{option.score} pts</span>
-                                                </div>
-                                            </button>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <input
-                                        type="text"
-                                        className="input input-bordered w-full h-12 text-lg"
-                                        placeholder={q.config?.placeholder || "Enter answer..."}
-                                        value={winningEntry.questionAnswers?.[actualIndex] || ''}
-                                        onChange={(e) => updateQuestionAnswer(actualIndex, e.target.value)}
-                                    />
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            </Card>
-        );
+        const phaseNames = { q1: 'First quarter props', q2: 'Second quarter props', q3: 'Third quarter props', q4: 'Fourth quarter props', halftime: 'Halftime props', 'post-game': 'After the game props' };
+        return renderPanel(phaseNames[phase], phaseQuestions.map(renderQuestion));
     };
 
-    const renderQuarterSection = (quarter: 'quarter1' | 'quarter2' | 'quarter3' | 'final', displayName: string) => {
+    const renderScoreFields = (quarter: 'quarter1' | 'quarter2' | 'quarter3' | 'final', tiebreaker?: string) => {
         const quarterData = winningEntry[quarter] as any;
-        
-        return (
-            <Card title={`${displayName} Results`}>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                    {teams[year].map((team, _index) => (
-                        <div key={team.name}>
-                            <label className="label">
-                                <span className="label-text font-medium">{team.name} Score</span>
-                            </label>
-                            <input
-                                type="number"
-                                className="input input-bordered w-full h-12 text-lg"
-                                placeholder="0"
-                                value={quarterData?.[team.name] ?? ''}
-                                onChange={(e) => updateScore(quarter, team.name, e.target.value)}
-                            />
-                        </div>
-                    ))}
-                    <div>
-                        <label className="label">
-                            <span className="label-text font-medium">Tiebreaker</span>
-                        </label>
-                        <input
-                            type="number"
-                            className="input input-bordered w-full h-12 text-lg"
-                            placeholder="0"
-                            value={quarterData?.tiebreaker ?? ''}
-                            onChange={(e) => updateTiebreaker(quarter, e.target.value)}
-                        />
-                    </div>
-                </div>
-            </Card>
-        );
+        return <div className="grid grid-cols-2 gap-4">
+            {teams[year].map(team => renderNumber(`${team.name} score`, quarterData?.[team.name], value => updateScore(quarter, team.name, value)))}
+            {renderNumber(tiebreaker ? `Tiebreaker: ${tiebreaker}` : 'Tiebreaker', quarterData?.tiebreaker, value => updateTiebreaker(quarter, value))}
+        </div>;
     };
 
-    const renderFinalSection = () => (
-        <Card title="Final Results & Stats">
-            <div className="space-y-6">
-                {/* Final scores */}
-                <div>
-                    <h3 className="text-lg font-semibold mb-3">Final Scores</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                        {teams[year].map((team, _index) => (
-                            <div key={team.name}>
-                                <label className="label">
-                                    <span className="label-text font-medium">{team.name} Final Score</span>
-                                </label>
-                                <input
-                                    type="number"
-                                    className="input input-bordered w-full h-12 text-lg"
-                                    placeholder="0"
-                                    value={winningEntry.final?.[team.name as keyof typeof winningEntry.final] ?? ''}
-                                    onChange={(e) => updateScore('final', team.name, e.target.value)}
-                                />
-                            </div>
-                        ))}
-                        <div>
-                            <label className="label">
-                                <span className="label-text font-medium">Final Tiebreaker</span>
-                            </label>
-                            <input
-                                type="number"
-                                className="input input-bordered w-full h-12 text-lg"
-                                placeholder="0"
-                                value={winningEntry.final?.tiebreaker ?? ''}
-                                onChange={(e) => updateTiebreaker('final', e.target.value)}
-                            />
-                        </div>
-                    </div>
-                </div>
+    const renderQuarterSection = (quarter: 'quarter1' | 'quarter2' | 'quarter3' | 'final', displayName: string, tiebreaker?: string) =>
+        renderPanel(displayName, renderScoreFields(quarter, tiebreaker));
 
-                {/* Yards */}
-                <div>
-                    <h3 className="text-lg font-semibold mb-3">Total Yards</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                        {teams[year].map((team, _index) => (
-                            <div key={team.name}>
-                                <label className="label">
-                                    <span className="label-text font-medium">{team.name} Total Yards</span>
-                                </label>
-                                <input
-                                    type="number"
-                                    className="input input-bordered w-full h-12 text-lg"
-                                    placeholder="0"
-                                    value={winningEntry[team.name]?.yards ?? ''}
-                                    onChange={(e) => updateYards(team.name, e.target.value)}
-                                />
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
-        </Card>
-    );
+    const renderFinalSection = () => renderPanel('Final score and yards', <>
+        {renderScoreFields('final')}
+        <div className="grid grid-cols-2 gap-4">
+            {teams[year].map(team => renderNumber(`${team.name} total yards`, winningEntry[team.name]?.yards, value => updateYards(team.name, value)))}
+        </div>
+    </>);
 
     const renderHostToken = () => !hostToken && (
         <form
-            className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end mt-4"
+            className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
                 e.preventDefault();
                 const value = tokenDraft.trim();
@@ -573,60 +305,31 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
                 setSaveError(null);
             }}
         >
-            <label className="form-control flex-grow">
-                <span className="label-text text-sm font-medium mb-1">Host token (required to save results)</span>
-                <input
-                    type="password"
-                    autoComplete="current-password"
-                    className="input input-bordered input-sm"
-                    value={tokenDraft}
-                    onChange={(e) => setTokenDraft(e.target.value)}
-                />
+            <label className="min-w-[12rem] flex-1">
+                <span className="font-bold">Host token (required to save results)</span>
+                <input type="password" autoComplete="current-password" className="pool-input mt-1" value={tokenDraft} onChange={(e) => setTokenDraft(e.target.value)} />
             </label>
-            <button type="submit" className="btn btn-sm btn-primary">Use token</button>
+            <button type="submit" className="board-button">Use token</button>
         </form>
     );
 
-    const renderAutoSaveStatus = () => (
-        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-            <div className="flex items-center gap-3">
-                <label className="label cursor-pointer gap-2 p-0">
-                    <input
-                        type="checkbox"
-                        className="checkbox checkbox-sm"
-                        checked={autoSaveEnabled}
-                        onChange={(e) => setAutoSaveEnabled(e.target.checked)}
-                    />
-                    <span className="label-text text-sm font-medium">Auto-save every 5 seconds</span>
-                </label>
-                
-                {saving ? (
-                    <div className="flex items-center gap-2 text-warning">
-                        <span className="loading loading-spinner loading-xs"></span>
-                        <span className="text-sm font-medium">Saving...</span>
-                    </div>
-                ) : saveError ? (
-                    <div className="text-sm text-error" role="alert">Save failed: {saveError}</div>
-                ) : lastSaved ? (
-                    <div className="flex items-center gap-2 text-success">
-                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                        </svg>
-                        <span className="text-sm">Last saved: {lastSaved.toLocaleTimeString()}</span>
-                    </div>
-                ) : (
-                    <div className="text-sm text-base-content/60">No changes to save yet</div>
-                )}
+    // One bar, always on screen: what the board has, and what it doesn't have yet.
+    const renderSaveBar = () => (
+        <div className="ink-bar top-0 px-3 pb-1 pt-3">
+            <div className="flex items-center justify-between gap-3">
+                {saveError
+                    ? <p className="font-bold" role="alert">Save failed: {saveError}</p>
+                    : <p className="font-bold" role="status">
+                        {saving ? 'Saving…'
+                            : isDirty ? `Unsaved changes.${!hostToken ? ' Add the host token to save.' : autoSaveEnabled ? ' Saving in a few seconds.' : ''}`
+                            : lastSaved ? `Last saved: ${lastSaved.toLocaleTimeString()}` : 'No changes to save yet'}
+                    </p>}
+                <button type="button" className="board-button flex-none" onClick={() => saveWinningEntry()} disabled={saving || loadState !== 'loaded' || !hostToken}>Save Now</button>
             </div>
-            
-            <button
-                type="button"
-                className="btn btn-sm btn-outline"
-                onClick={() => saveWinningEntry()}
-                disabled={saving || loadState !== 'loaded' || !hostToken}
-            >
-                {saving ? 'Saving...' : 'Save Now'}
-            </button>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                <input type="checkbox" className="h-5 w-5 flex-none accent-[--highlight]" checked={autoSaveEnabled} onChange={(e) => setAutoSaveEnabled(e.target.checked)} />
+                Save automatically, 5 seconds after a change
+            </label>
         </div>
     );
 
@@ -640,122 +343,50 @@ const LiveWinningEntryForm: React.FC<LiveWinningEntryFormProps> = ({ year, quest
         return questions[Number(rest)]?.short ?? category;
     };
 
-    const renderSettlement = () => season && (
-        <Card title="Mark Results Final">
-            <p className="text-sm text-base-content/70 mb-3">
-                The Big Board shows a category as Pending until it is checked here.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {categoriesForSeason(season).map(category => (
-                    <label key={category} className="label cursor-pointer justify-start gap-3">
-                        <input
-                            type="checkbox"
-                            className="checkbox checkbox-sm"
-                            checked={settled[category] === true}
-                            onChange={(e) => setSettled(prev => ({ ...prev, [category]: e.target.checked }))}
-                        />
-                        <span className="label-text">{categoryLabel(category)}</span>
-                    </label>
-                ))}
-            </div>
-        </Card>
-    );
+    const renderSettlement = () => season && renderPanel('Confirm results', <>
+        <p className="pool-muted">A saved value stays Pending on the board until you check it here. Uncheck it to take a result back.</p>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+            {categoriesForSeason(season).map(category => (
+                <label key={category} className="flex min-h-11 cursor-pointer items-center gap-3 py-1.5">
+                    <input
+                        type="checkbox"
+                        className="h-5 w-5 flex-none accent-[--blue]"
+                        checked={settled[category] === true}
+                        onChange={(e) => setSettled(prev => ({ ...prev, [category]: e.target.checked }))}
+                    />
+                    <span>{categoryLabel(category)}</span>
+                </label>
+            ))}
+        </div>
+    </>);
 
     if (loadState !== 'loaded') {
-        return (
-            <div className="max-w-7xl mx-auto bg-base-100 rounded-lg shadow-sm border border-base-300 p-6 text-center">
-                {loadState === 'loading' ? (
-                    <span className="loading loading-spinner loading-md" aria-label="Loading results"></span>
-                ) : (
-                    <div role="alert" className="space-y-3">
-                        <p>Couldn&apos;t load the current results. Editing is disabled so nothing gets overwritten.</p>
-                        <button type="button" className="btn btn-primary" onClick={() => setLoadAttempt(n => n + 1)}>Retry</button>
-                    </div>
-                )}
-            </div>
-        );
+        return loadState === 'loading' ? <p className="board-panel" role="status">Loading results…</p> : <div className="board-panel space-y-3" role="alert">
+            <p>Couldn’t load the current results. Editing is off so nothing gets overwritten.</p>
+            <button type="button" className="board-button primary" onClick={() => setLoadAttempt(n => n + 1)}>Retry</button>
+        </div>;
     }
 
+    const sections = getAvailableSections();
     return (
-        <div className="max-w-7xl mx-auto">
-            {/* Top controls section */}
-            <div className="bg-base-100 rounded-lg shadow-sm border border-base-300 p-4 mb-6">
-                <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between">
-                    <div className="flex-grow">
-                        <h2 className="text-xl font-semibold mb-1">Game Administration</h2>
-                        <p className="text-sm text-base-content/70">
-                            Monitor save status
-                        </p>
-                    </div>
-                    {renderAutoSaveStatus()}
-                </div>
-                {renderHostToken()}
-            </div>
-
-            {/* Main layout with sidebar */}
-            <div className="flex flex-col lg:flex-row gap-6">
-                {/* Sidebar - Game Phase Selector */}
-                <div className="lg:w-80 flex-shrink-0">
-                    {renderGamePhaseSelector()}
-                </div>
-
-                {/* Main Content Area */}
-                <div className="flex-1 min-w-0">
-                    {/* Main form sections */}
-                    <div className="space-y-6">
-                        {getAvailableSections().includes('pre-game') && renderPreGameSection()}
-                        {getAvailableSections().includes('quarter1') && renderQuarterSection('quarter1', 'Quarter 1')}
-                        {getAvailableSections().includes('q1-questions') && renderQuestionsByPhase('q1')}
-                        {getAvailableSections().includes('quarter2') && renderQuarterSection('quarter2', 'Quarter 2')}
-                        {getAvailableSections().includes('q2-questions') && renderQuestionsByPhase('q2')}
-                        {getAvailableSections().includes('halftime-questions') && renderQuestionsByPhase('halftime')}
-                        {getAvailableSections().includes('quarter3') && renderQuarterSection('quarter3', 'Quarter 3')}
-                        {getAvailableSections().includes('q3-questions') && renderQuestionsByPhase('q3')}
-                        {getAvailableSections().includes('quarter4') && renderQuarterSection('final', 'Quarter 4')}
-                        {getAvailableSections().includes('q4-questions') && renderQuestionsByPhase('q4')}
-                        {getAvailableSections().includes('final-stats') && renderFinalSection()}
-                        {getAvailableSections().includes('post-game-questions') && renderQuestionsByPhase('post-game')}
-                        {renderSettlement()}
-                    </div>
-
-                    {/* Action buttons - sticky bottom bar */}
-                    <div className="mt-8 bg-base-100 border-t border-base-300 p-4 rounded-t-lg shadow-lg">
-                        <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-                            <button
-                                type="button"
-                                className="btn btn-outline btn-lg w-full sm:w-auto"
-                                onClick={() => router.push("/big_board")}
-                            >
-                                <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                </svg>
-                                View Live Results
-                            </button>
-                            <button
-                                type="button"
-                                className="btn btn-primary btn-lg w-full sm:w-auto"
-                                onClick={() => saveWinningEntry()}
-                                disabled={saving || loadState !== 'loaded' || !hostToken}
-                            >
-                                {saving ? (
-                                    <>
-                                        <span className="loading loading-spinner loading-sm mr-2"></span>
-                                        Saving...
-                                    </>
-                                ) : (
-                                    <>
-                                        <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                        </svg>
-                                        Save Changes
-                                    </>
-                                )}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div className="space-y-5">
+            {renderSaveBar()}
+            {renderHostToken()}
+            {renderGamePhaseSelector()}
+            {sections.includes('pre-game') && renderPreGameSection()}
+            {sections.includes('quarter1') && renderQuarterSection('quarter1', 'Quarter 1', season?.tiebreakers['Quarter 1'])}
+            {sections.includes('q1-questions') && renderQuestionsByPhase('q1')}
+            {sections.includes('quarter2') && renderQuarterSection('quarter2', 'Quarter 2', season?.tiebreakers['Quarter 2'])}
+            {sections.includes('q2-questions') && renderQuestionsByPhase('q2')}
+            {sections.includes('halftime-questions') && renderQuestionsByPhase('halftime')}
+            {sections.includes('quarter3') && renderQuarterSection('quarter3', 'Quarter 3', season?.tiebreakers['Quarter 3'])}
+            {sections.includes('q3-questions') && renderQuestionsByPhase('q3')}
+            {/* The final score is entered during Q4 and stays with the yards once the game ends. */}
+            {sections.includes('quarter4') && !sections.includes('final-stats') && renderQuarterSection('final', 'Final score')}
+            {sections.includes('q4-questions') && renderQuestionsByPhase('q4')}
+            {sections.includes('final-stats') && renderFinalSection()}
+            {sections.includes('post-game-questions') && renderQuestionsByPhase('post-game')}
+            {renderSettlement()}
         </div>
     );
 };

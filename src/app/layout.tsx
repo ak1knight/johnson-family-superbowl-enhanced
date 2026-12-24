@@ -1,25 +1,14 @@
 import React from "react";
 import type { Metadata } from "next";
-import { Geist_Mono, Lexend } from "next/font/google";
+import { DM_Sans, Londrina_Solid, Shantell_Sans } from "next/font/google";
 import "./globals.css";
 import Head from "next/head";
 import Nav from "./components/nav";
 import { ThemeProvider } from "../contexts/ThemeContext";
 
-// const geistSans = Geist({
-//   variable: "--font-geist-sans",
-//   subsets: ["latin"],
-// });
-
-const lexendSans = Lexend({
-  variable: "--font-lexend-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
+const shantell = Shantell_Sans({ variable: "--font-shantell", subsets: ["latin", "latin-ext"] });
+const londrina = Londrina_Solid({ variable: "--font-londrina", subsets: ["latin"], weight: "900" });
 
 export const metadata: Metadata = {
   title: "Johnson Family Super Bowl Pool",
@@ -39,7 +28,7 @@ export default function RootLayout({
       </Head>
         
       <body
-        className={`${lexendSans.variable} ${geistMono.variable} antialiased pb-2 min-h-screen`}
+        className={`${dmSans.variable} ${shantell.variable} ${londrina.variable} antialiased min-h-screen`}
       >
         <ThemeProvider>
           <Nav />

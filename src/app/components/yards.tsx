@@ -11,7 +11,8 @@ const parseYards = memoizeWithLRU((value: string): number | undefined => {
     return isNaN(parsed) ? undefined : Math.max(0, Math.min(9999, parsed));
 }, 100);
 
-const Yards = observer(React.forwardRef<HTMLDivElement>(function Yards() {
+// After a failed submit, showMissing marks the boxes that are still blank.
+const Yards = observer(function Yards({ showMissing, onEdit }: { showMissing: boolean; onEdit: () => void }) {
     const formStore = useContext(FormContext);
     
     // Performance monitoring
@@ -28,32 +29,15 @@ const Yards = observer(React.forwardRef<HTMLDivElement>(function Yards() {
         const yards = parseYards(value);
         // Update immediately for instant visual feedback
         formStore.setTeamYards(teamIndex, yards);
-    }, [formStore]);
+        onEdit();
+    }, [formStore, onEdit]);
     
-    return <>
-        <div className="flex gap-4" >
-            <div className="w-1/2">
-                <h4 className="flex items-center gap-1">{homeTeam.name} {!!homeTeam.icon && <img alt="" style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={homeTeam.icon} />}</h4>
-                <input
-                    type="number"
-                    aria-label={`${homeTeam.name} yards`}
-                    value={formStore.team1Yards?.toString() || ''}
-                    className="input input-bordered w-full bg-base-200 focus:bg-primary focus:text-primary-content"
-                    onChange={(e) => handleYardsChange(TEAM_INDEX.HOME, e.target.value)}
-                />
-            </div>
-            <div className="w-1/2">
-                <h4 className="flex items-center gap-1" >{awayTeam.name} {!!awayTeam.icon && <img alt="" style={{width:"1em", height:"1em", verticalAlign: "middle"}} src={awayTeam.icon} />}</h4>
-                <input
-                    type="number"
-                    aria-label={`${awayTeam.name} yards`}
-                    value={formStore.team2Yards?.toString() || ''}
-                    className="input input-bordered w-full bg-base-200 focus:bg-primary focus:text-primary-content"
-                    onChange={(e) => handleYardsChange(TEAM_INDEX.AWAY, e.target.value)}
-                />
-            </div>
-        </div>
-    </>
-}))
+    return <div className="grid grid-cols-2 gap-4">
+        {([[homeTeam, TEAM_INDEX.HOME, formStore.team1Yards], [awayTeam, TEAM_INDEX.AWAY, formStore.team2Yards]] as const).map(([team, index, yards]) => <label key={team.name} className="min-w-0">
+            <span className="font-bold">{team.name}</span>
+            <input type="number" min={0} inputMode="numeric" className="pool-input number mt-1" aria-label={`${team.name} yards`} aria-invalid={showMissing && yards == null} value={yards ?? ''} onChange={e => handleYardsChange(index, e.target.value)} />
+        </label>)}
+    </div>
+})
 
 export default Yards

@@ -8,17 +8,17 @@ async function noOverflow(page: Page) {
 
 async function fillEntry(page: Page, name: string) {
     await page.goto('/');
-    for (const input of await page.locator('input[type="number"]:visible').all()) await input.fill('0');
+    for (const input of await page.locator('input[type="number"]').all()) await input.fill('0');
     await page.getByPlaceholder('M:SS').fill('1:30');
     for (const question of testSeason.questions.slice(1)) {
-        if (question.options) await page.locator('button').filter({ hasText: `${question.options[0].name} - ${question.options[0].score}` }).first().click();
+        if (question.options) await page.getByRole('group', { name: question.question }).getByRole('radio').first().check();
     }
     await page.locator('input[name="name"]').fill(name);
 }
 
 test('synthetic entry saves to local DynamoDB, shows receipt and opens year-scoped My Picks at 360px', async ({ page, request }) => {
     await fillEntry(page, 'Sample Receipt');
-    await page.getByRole('button', { name: 'Submit Entry', exact: true }).click();
+    await page.getByRole('button', { name: 'Submit picks', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'You’re on the board.' })).toBeVisible();
     const link = page.getByRole('link', { name: 'Open My Picks' });
     const href = await link.getAttribute('href');
@@ -64,7 +64,7 @@ test('both views use one snapshot; zero, tied final ranks and sparse answers ren
     page.on('request', req => { if (/\/api\/(entry|winningentry)\/2026$/.test(req.url())) reads.push(req.url()); });
     await page.goto('/big_board?year=2026&entry=101');
     await expect(page.getByLabel('Choose your entry')).toHaveValue('101');
-    await expect(page.getByText('Correct · Exact score · Rank 1')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'My Picks' }).getByText('Exact score, Rank 1')).toBeVisible();
     await noOverflow(page);
     await page.getByRole('button', { name: 'Prop Bets', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Prop Bets', exact: true })).toBeVisible();
@@ -73,9 +73,10 @@ test('both views use one snapshot; zero, tied final ranks and sparse answers ren
     await expect(page.getByText('Missing prediction').first()).toBeVisible();
     await page.getByRole('button', { name: 'Scores', exact: true }).click();
     expect(reads.length).toBe(2);
-    await page.getByRole('button', { name: 'Choose NFL theme' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByPlaceholder('Search teams...')).toBeVisible();
+    await page.getByLabel('Team colors').selectOption('Buffalo Bills');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'buffalobills');
+    await page.reload();
+    await expect(page.getByLabel('Team colors')).toHaveValue('buffalobills');
     await noOverflow(page);
 });
 
@@ -119,13 +120,13 @@ test('server validation and uncertain saves preserve the filled form', async ({ 
     await fillEntry(page, 'Sample Retry');
     let failed = false;
     await page.route('**/api/entry/new', route => failed ? route.abort('failed') : route.fulfill({ status: 400, json: { error: 'Fix anthem format.', errors: { question_0: 'Use M:SS.' } } }));
-    await page.getByRole('button', { name: 'Submit Entry', exact: true }).click();
+    await page.getByRole('button', { name: 'Submit picks', exact: true }).click();
     await expect(page.getByText('Fix anthem format.')).toBeVisible();
     await expect(page.getByLabel('Your name')).toHaveValue('Sample Retry');
-    await expect(page.getByRole('spinbutton', { name: 'Patriots Final score', exact: true }).filter({ visible: true })).toHaveValue('0');
+    await expect(page.getByRole('spinbutton', { name: 'Patriots Final score', exact: true })).toHaveValue('0');
     await page.getByPlaceholder('M:SS').fill('1:31');
     failed = true;
-    await page.getByRole('button', { name: 'Submit Entry', exact: true }).click();
+    await page.getByRole('button', { name: 'Submit picks', exact: true }).click();
     await expect(page.getByText(/Unable to confirm your save/)).toBeVisible();
     await expect(page.getByLabel('Your name')).toHaveValue('Sample Retry');
     await expect(page.getByRole('link', { name: 'Open My Picks' })).toHaveCount(0);
@@ -145,8 +146,40 @@ test('blocked device storage leaves entry links usable and primary controls acce
     await page.keyboard.press('Shift+Tab');
     await expect(pin).toBeFocused();
     expect(await pin.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('solid');
-    for (const control of await page.locator('.board-button, .board-select').all()) {
+    for (const control of await page.locator('.board-button, .board-select').filter({ visible: true }).all()) {
         expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
+    await noOverflow(page);
+});
+
+test('one period drives both the table and My Picks; a pending tiebreaker names no winner', async ({ page, request }) => {
+    const row = await (await request.get('/api/winningentry/2026')).json();
+    const settled = { ...row.settled, 'score:Quarter 1': true, 'tiebreaker:Quarter 1': false };
+    await page.route('**/api/winningentry/2026', route => route.fulfill({ json: { ...row, settled } }));
+    await page.goto('/big_board?year=2026&entry=101');
+    const table = page.getByRole('table', { name: 'Final picks' });
+    await expect(table.getByText('Winner').first()).toBeVisible();
+    await expect(table.getByRole('row', { name: /Viewing/ })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Pin on this device' }).click();
+    await expect(table.getByRole('row', { name: /You/ })).toHaveCount(1);
+
+    await page.getByRole('button', { name: /^Quarter 1/ }).click();
+    const quarter = page.getByRole('table', { name: 'Quarter 1 picks' });
+    await expect(quarter.getByText('Exact').first()).toBeVisible();
+    await expect(quarter.getByText('Winner')).toHaveCount(0);
+    await expect(page.getByText(/Waiting on the tiebreaker: Patriots Passing Yards/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'My Picks' }).getByText('Quarter 1 pick')).toBeVisible();
+    await noOverflow(page);
+});
+
+test('a wide screen shows every period at once, and picking one still drives My Picks', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/big_board?year=2026&entry=101');
+    const table = page.getByRole('table', { name: 'Picks for every period' });
+    await expect(table.getByRole('row', { name: /Viewing/ })).toHaveCount(1);
+    await expect(page.getByRole('table', { name: 'Final picks' })).toHaveCount(0);
+    await expect(table.getByText(/^Winner/).first()).toBeVisible();
+    await table.getByRole('button', { name: /^Quarter 2/ }).click();
+    await expect(page.getByRole('region', { name: 'My Picks' }).getByText('Quarter 2 pick')).toBeVisible();
     await noOverflow(page);
 });
