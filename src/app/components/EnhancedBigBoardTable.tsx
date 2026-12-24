@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { periodNames, type PeriodName } from '../../data/formdata';
-import { isDuplicateName, isSettled, scalarOutcome, scoreOutcome, scorePair, shortId, type BoardEntry, type Snapshot } from '../../data/scoring';
+import { confirmedScore, confirmedTiebreaker, isDuplicateName, scalarOutcome, scoreOutcome, scorePair, shortId, type BoardEntry, type DistanceOutcome, type Snapshot } from '../../data/scoring';
 import type { Season } from '../../data/seasons';
 import { outcomeText, pairText } from './MyPicksCard';
 import { PlayerName } from './pool/CardboardBoard';
@@ -16,37 +16,37 @@ function nameList(chosen: BoardEntry[], all: BoardEntry[]) {
     return new Intl.ListFormat('en').format(names);
 }
 
-function scoreLine(snapshot: Snapshot, season: Season, period: PeriodName) {
-    const rows = snapshot.entries.map(entry => ({ entry, ...scoreOutcome(snapshot, season, entry, period) }));
-    if (rows.every(r => r.pending)) return 'No confirmed score yet, so nobody’s ahead.';
-    const closest = rows.filter(r => r.closest);
+type Row = { entry: BoardEntry; outcome: DistanceOutcome };
+
+function scoreLine(rows: Row[], snapshot: Snapshot, season: Season, period: PeriodName) {
+    if (rows.every(r => r.outcome.pending)) return 'No confirmed score yet, so nobody’s ahead.';
+    const closest = rows.filter(r => r.outcome.closest);
     if (!closest.length) return 'Nobody has a valid prediction here.';
-    const winners = rows.filter(r => r.winner);
+    const winners = rows.filter(r => r.outcome.winner);
     const tie = season.tiebreakers[period];
-    const actual = snapshot.results?.tiebreakers[period];
+    const actual = confirmedTiebreaker(snapshot, period);
     if (winners.length) {
         return `${nameList(winners.map(r => r.entry), snapshot.entries)} ${winners.length > 1 ? 'tied for the win' : 'won it'}${closest.length > winners.length ? ` on the tiebreaker: ${actual} ${tie}` : ''}.`;
     }
-    const who = `${nameList(closest.map(r => r.entry), snapshot.entries)} ${closest[0].distance === 0 ? 'called it exactly' : `${closest.length > 1 ? 'are' : 'is'} closest, ${closest[0].distance} off`}.`;
-    return isSettled(snapshot, `tiebreaker:${period}`) && actual != null ? `${who} No valid tiebreaker pick, so there’s no winner.` : `${who} Waiting on the tiebreaker: ${tie}.`;
+    const who = `${nameList(closest.map(r => r.entry), snapshot.entries)} ${closest[0].outcome.distance === 0 ? 'called it exactly' : `${closest.length > 1 ? 'are' : 'is'} closest, ${closest[0].outcome.distance} off`}.`;
+    return actual !== null ? `${who} No valid tiebreaker pick, so there’s no winner.` : `${who} Waiting on the tiebreaker: ${tie}.`;
 }
 
 type Props = { season: Season; snapshot: Snapshot; selectedId?: number; isMine: boolean };
 
 export default function EnhancedBigBoardTable({ season, snapshot, selectedId, isMine, period, onPeriod }: Props & { period: PeriodName; onPeriod: (period: PeriodName) => void }) {
-    const rows = snapshot.entries.map(entry => ({ entry, outcome: scoreOutcome(snapshot, season, entry, period) }))
-        .sort((a, b) => Number(b.outcome.winner) - Number(a.outcome.winner) || byDistance(a.outcome.distance, b.outcome.distance) || byName(a.entry, b.entry));
-    const pending = !isSettled(snapshot, `score:${period}`) || scorePair(snapshot.results, season, period) === null;
-    const actual = pending ? null : scorePair(snapshot.results, season, period);
+    const outcomes = snapshot.entries.map(entry => ({ entry, outcome: scoreOutcome(snapshot, season, entry, period) }));
+    const rows = [...outcomes].sort((a, b) => Number(b.outcome.winner) - Number(a.outcome.winner) || byDistance(a.outcome.distance, b.outcome.distance) || byName(a.entry, b.entry));
+    const actual = confirmedScore(snapshot, season, period);
     return <section className="board-main min-w-0 space-y-3" aria-label="Score predictions">
         <div className="grid grid-cols-4 gap-2" role="group" aria-label="Period">
             {periodNames.map(p => <button key={p} className="board-button whitespace-nowrap !px-0 text-[.8125rem] sm:text-sm" aria-pressed={p === period} onClick={() => onPeriod(p)}>{p}</button>)}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 className="pool-h2 sm:!text-2xl">{actual ? `${season.teams[0].name} ${actual[0]}, ${season.teams[1].name} ${actual[1]}` : `${season.teams[0].name} vs. ${season.teams[1].name}`}</h2>
-            {pending ? <span className="pending-tag">Score pending</span> : <span className="confirmed-tag">✓ Score confirmed</span>}
+            {actual ? <span className="confirmed-tag">✓ Score confirmed</span> : <span className="pending-tag">Score pending</span>}
         </div>
-        <p>{scoreLine(snapshot, season, period)}</p>
+        <p>{scoreLine(outcomes, snapshot, season, period)}</p>
         <table className="board-grid" aria-label={`${period} picks`}>
             <thead><tr><th scope="col">Player</th>{season.teams.map(t => <th scope="col" key={t.name}>{t.name}</th>)}<th scope="col">Result</th></tr></thead>
             <tbody>{rows.map(({ entry, outcome }) => {
@@ -67,6 +67,8 @@ export default function EnhancedBigBoardTable({ season, snapshot, selectedId, is
     </section>;
 }
 
+const scalarText = (outcome: DistanceOutcome, unit = '') => outcome.pending ? 'Pending' : outcome.winner ? 'Closest' : outcome.distance === null ? 'Missing prediction' : `${Number(outcome.distance.toFixed(3))}${unit} off`;
+
 export function AllScorePicks({ season, snapshot, selectedId }: Omit<Props, 'isMine'>) {
     const [sort, setSort] = useState<'name' | 'final'>('name');
     const final = (entry: BoardEntry) => scoreOutcome(snapshot, season, entry, 'Final').distance;
@@ -82,7 +84,7 @@ export function AllScorePicks({ season, snapshot, selectedId }: Omit<Props, 'isM
                 <thead><tr><th scope="col">Name</th><th scope="col">Anthem</th>{periodNames.map(p => <th scope="col" key={p}>{p}</th>)}{season.teams.map(t => <th scope="col" key={t.name}>{t.name} yards</th>)}</tr></thead>
                 <tbody>{entries.map(entry => <tr key={entry.id} className={entry.id === selectedId ? 'is-selected' : ''}>
                     <th scope="row">{entry.prediction.name}<small className="pool-muted font-normal">#{entry.id}</small></th>
-                    <td>{entry.prediction.answers[0] ?? 'Missing prediction'}<small>{(() => { const o = scalarOutcome(snapshot, entry, 'anthem'); return o.pending ? 'Pending' : o.winner ? 'Closest' : o.distance === null ? 'Missing prediction' : `${Number(o.distance.toFixed(3))}s off`; })()}</small></td>
+                    <td>{entry.prediction.answers[0] ?? 'Missing prediction'}<small>{scalarText(scalarOutcome(snapshot, entry, 'anthem'), 's')}</small></td>
                     {periodNames.map(p => {
                         const outcome = scoreOutcome(snapshot, season, entry, p);
                         return <td key={p} className={outcome.winner || outcome.rank ? 'confirmed-result' : ''}>
@@ -93,7 +95,7 @@ export function AllScorePicks({ season, snapshot, selectedId }: Omit<Props, 'isM
                     })}
                     {season.teams.map(team => {
                         const outcome = scalarOutcome(snapshot, entry, `yards:${team.name}`);
-                        return <td key={team.name} className={outcome.winner ? 'confirmed-result' : ''}>{entry.prediction.yards[team.name] ?? 'Missing prediction'}<small>{outcome.pending ? 'Pending' : outcome.winner ? 'Closest' : outcome.distance === null ? 'Missing prediction' : `${outcome.distance} off`}</small></td>;
+                        return <td key={team.name} className={outcome.winner ? 'confirmed-result' : ''}>{entry.prediction.yards[team.name] ?? 'Missing prediction'}<small>{scalarText(outcome)}</small></td>;
                     })}
                 </tr>)}</tbody>
             </table>

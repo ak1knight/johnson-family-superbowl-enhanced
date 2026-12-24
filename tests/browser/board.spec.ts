@@ -73,9 +73,10 @@ test('both views use one snapshot; zero, tied final ranks and sparse answers ren
     await expect(page.getByText('Missing prediction').first()).toBeVisible();
     await page.getByRole('button', { name: 'Scores', exact: true }).click();
     expect(reads.length).toBe(2);
-    await page.getByRole('button', { name: 'Choose NFL theme' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByPlaceholder('Search teams...')).toBeVisible();
+    await page.getByLabel('Team colors').selectOption('Buffalo Bills');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'buffalobills');
+    await page.reload();
+    await expect(page.getByLabel('Team colors')).toHaveValue('buffalobills');
     await noOverflow(page);
 });
 

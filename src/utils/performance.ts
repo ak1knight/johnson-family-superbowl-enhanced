@@ -93,52 +93,6 @@ export function useDebounce<T>(value: T, delay: number): T {
 }
 
 /**
- * React hook for debounced callbacks
- */
-export function useDebouncedCallback<T extends (...args: any[]) => any>(
-    callback: T,
-    delay: number
-): T & { cancel: () => void } {
-    const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-    const callbackRef = useRef(callback);
-
-    // Keep callback ref up to date
-    useEffect(() => {
-        callbackRef.current = callback;
-    }, [callback]);
-
-    const debouncedCallback = useCallback(
-        (...args: Parameters<T>) => {
-            if (timeoutRef.current) {
-                clearTimeout(timeoutRef.current);
-            }
-
-            timeoutRef.current = setTimeout(() => {
-                callbackRef.current(...args);
-            }, delay);
-        },
-        [delay]
-    ) as T & { cancel: () => void };
-
-    debouncedCallback.cancel = useCallback(() => {
-        if (timeoutRef.current) {
-            clearTimeout(timeoutRef.current);
-            timeoutRef.current = null;
-        }
-    }, []);
-
-    useEffect(() => {
-        return () => {
-            if (timeoutRef.current) {
-                clearTimeout(timeoutRef.current);
-            }
-        };
-    }, []);
-
-    return debouncedCallback;
-}
-
-/**
  * React hook for throttled callbacks
  */
 export function useThrottledCallback<T extends (...args: any[]) => any>(

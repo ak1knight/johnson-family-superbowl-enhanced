@@ -72,6 +72,8 @@
   .board-button:hover { background: #e2f1ff; }
   .board-button.primary, .board-button[aria-pressed="true"] { background: var(--pool-action); border-color: var(--pool-action); color: white; }
   .board-button.primary:hover { background: var(--pool-navy); }
+  .board-button:has(select:focus-visible) { outline: 3px solid var(--pool-action); outline-offset: 3px; }
+  .pool-nav .board-button:has(select:focus-visible) { outline-color: var(--pool-gold); }
   .board-button:disabled { background: #e3e9ee; border-color: #b4c1cb; color: var(--pool-muted); cursor: not-allowed; }
   .board-select { font-weight: 700; }
   .pool-input { width: 100%; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }

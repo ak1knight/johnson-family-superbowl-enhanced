@@ -1,4 +1,4 @@
-import React, { FormEvent, useContext, useState } from 'react';
+import React, { FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import EntryReceipt from './EntryReceipt';
 import { getSeason } from '../../data/seasons';
 import { validateEntry } from '../../data/entry-validation';
@@ -8,7 +8,7 @@ import { Question } from "../../data/formdata";
 import { FormContext, ValidationErrors } from '@/data/form-context';
 import ChoiceField from './pool/ChoiceField';
 import { observer } from 'mobx-react';
-import { useDebouncedCallback, usePerformanceMonitor } from '../../utils/performance';
+import { usePerformanceMonitor } from '../../utils/performance';
 
 
 // Client and server name their errors differently; both need to land on a section that exists.
@@ -41,18 +41,20 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
         return Object.keys(errors).length === 0;
     };
 
-    // Helper function to clear specific validation error with debouncing (validation only)
-    const clearValidationError = useDebouncedCallback((errorKey: string) => {
-        if (validationErrors[errorKey]) {
-            const newErrors = {...validationErrors};
-            delete newErrors[errorKey];
-            setValidationErrors(newErrors);
-        }
-    }, 150);
+    // After an edit, drop that section's errors that no longer apply. Answers still missing keep theirs.
+    const recheck = (section: string) => setValidationErrors(previous => {
+        const current = formStore.getValidationErrors(questions);
+        return Object.fromEntries(Object.entries(previous).filter(([key]) => sectionFor(key) !== section || current[key]));
+    });
 
-    // Debounced form validation for real-time feedback
-
-    // Pre-compute question validations at the top level to avoid hooks rule violations
+    // Each failed submit moves to the error list, which would otherwise open below the screen on a phone.
+    const errorList = useRef<HTMLDivElement>(null);
+    const [failedAttempts, setFailedAttempts] = useState(0);
+    useEffect(() => {
+        if (!failedAttempts) return;
+        errorList.current?.focus({ preventScroll: true });
+        errorList.current?.scrollIntoView({ block: 'start' });
+    }, [failedAttempts]);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -60,6 +62,7 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
         setSubmitError(null);
         
         if (!isAdmin && !validateForm()) {
+            setFailedAttempts(n => n + 1);
             return;
         }
 
@@ -77,7 +80,10 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
 
             if (!response.ok) {
                 const errorData = await response.json();
-                if (errorData.errors) setValidationErrors(errorData.errors);
+                if (errorData.errors) {
+                    setValidationErrors(errorData.errors);
+                    setFailedAttempts(n => n + 1);
+                }
                 throw new Error(errorData.error || 'Failed to submit entry');
             }
 
@@ -102,7 +108,12 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
 
     const fieldErrors = (...keys: string[]) => keys.filter(key => validationErrors[key]).map(key => <p key={key} className="pool-error mt-3 text-sm">{validationErrors[key]}</p>);
 
-    return <form className="space-y-5" noValidate onSubmit={handleSubmit}>
+    const hasErrors = (section: string) => Object.keys(validationErrors).some(key => sectionFor(key) === section);
+
+    // "Go" on a phone keyboard would otherwise submit a half-finished sheet, and picks can't be changed afterwards.
+    const ignoreEnter = (event: React.KeyboardEvent) => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault(); };
+
+    return <form className="space-y-5" noValidate onKeyDown={ignoreEnter} onSubmit={handleSubmit}>
         <section id="name" className="board-panel scroll-mt-24">
             <label className="pool-h2" htmlFor="entry-name">Your name</label>
             <input
@@ -111,7 +122,7 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
                 value={formStore.name}
                 onChange={(e) => {
                     formStore.name = e.target.value;
-                    clearValidationError('name');
+                    recheck('name');
                 }}
             />
             {fieldErrors('name')}
@@ -120,13 +131,13 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
         <section id="scores" className="board-panel scroll-mt-24">
             <h2 className="pool-h2">Score at the end of each period</h2>
             <p className="pool-muted mb-4 mt-1 text-sm">Closest to both scores wins. The tiebreaker settles ties.</p>
-            <Scores />
+            <Scores showMissing={hasErrors('scores')} onEdit={() => recheck('scores')} />
             {fieldErrors('team1Scores', 'team2Scores', 'tiebreakers')}
         </section>
 
         <section id="yards" className="board-panel scroll-mt-24">
             <h2 className="pool-h2 mb-3">Total yards for the game</h2>
-            <Yards />
+            <Yards showMissing={hasErrors('yards')} onEdit={() => recheck('yards')} />
             {fieldErrors('team1Yards', 'team2Yards')}
         </section>
 
@@ -134,7 +145,7 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
             const key = `question_${i}`;
             const answer = (value: string) => {
                 formStore.setQuestionAnswer(i, value);
-                clearValidationError(key);
+                recheck(key);
             };
             return <section key={i} id={key} className="board-panel scroll-mt-24">
                 {q.options ? <ChoiceField question={q} value={formStore.questionAnswers[i]} onChange={answer} error={validationErrors[key]} /> : <>
@@ -149,9 +160,9 @@ const EntryForm = observer(({year, questions, onSaved, isAdmin = false, endpoint
 
         <section className="board-panel space-y-4">
             {submitError && <p className="pool-error" role="alert">{submitError}</p>}
-            {Object.keys(validationErrors).length > 0 && <div role="alert">
-                <p className="font-bold">Fix these and submit again. Your other answers are safe.</p>
-                <ul className="mt-2 list-inside list-disc">{Object.entries(validationErrors).map(([key, message]) => <li key={key}><a className="pool-error inline-block py-1.5 underline" href={`#${sectionFor(key)}`}>{message}</a></li>)}</ul>
+            {Object.keys(validationErrors).length > 0 && <div ref={errorList} tabIndex={-1} role="group" aria-labelledby="error-list-title" className="scroll-mt-24">
+                <p id="error-list-title" className="font-bold">Fix these and submit again. Your other answers are safe.</p>
+                <ul className="mt-2 list-disc pl-5">{Object.entries(validationErrors).map(([key, message]) => <li key={key}><a className="pool-error inline-block py-1.5 underline" href={`#${sectionFor(key)}`}>{message}</a></li>)}</ul>
             </div>}
             <button type="submit" className="board-button primary w-full text-lg" disabled={isSubmitting}>{isSubmitting ? 'Submitting your picks…' : 'Submit picks'}</button>
             <p className="pool-muted text-sm">You can’t change picks after you submit. Everyone in the family can see them on the board.</p>

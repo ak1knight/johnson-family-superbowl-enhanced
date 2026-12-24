@@ -22,7 +22,6 @@ export default {
       { mytheme: {
         "primary": "#144578", "secondary": "#ffcf64", "accent": "#a82720", "neutral": "#f3f6f8", "base-100": "#ffffff", "base-content": "#132f4c"
       }},
-      'dracula',
       {
         // AFC EAST
         nepatriots: {
@@ -137,6 +136,5 @@ export default {
         },
       }
     ]
-  },
-  darkMode: ['selector', '[data-theme="dracula"]']
+  }
 } satisfies Config;

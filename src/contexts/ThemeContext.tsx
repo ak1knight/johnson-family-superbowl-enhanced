@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from 'react';
+import { findTheme } from '../data/themes';
 
 interface ThemeContextType {
   theme: string;
@@ -48,7 +49,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     if (isClient && typeof window !== 'undefined') {
       try {
         const savedTheme = localStorage.getItem('selected-theme');
-        if (savedTheme) setThemeState(savedTheme);
+        if (savedTheme && findTheme(savedTheme)) setThemeState(savedTheme); // a retired theme falls back to the default
       } catch { /* Storage can be unavailable in private or restricted browsers. */ }
       setIsLoaded(true);
     }

@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { reaction } from 'mobx'
 import EntryForm from "./entryform"
 import EntryReceipt from "./EntryReceipt"
 import LocalTime from "./pool/LocalTime"
@@ -13,6 +14,26 @@ const HomeContent = observer(({ year }: { year: number }) => {
     const [receipt, setReceipt] = useState<{ entryId: number; year: number; name: string } | null>(null);
     const season = getSeason(year)!;
     const { questions } = season;
+    const draftKey = `johnson:draft:${season.questionSetVersion}`;
+    const [restored, setRestored] = useState(false);
+
+    // Unfinished picks stay on this device until they're submitted. Storage can be blocked; the form still works without it.
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem(draftKey);
+            if (saved) {
+                formStore.restoreDraft(JSON.parse(saved));
+                setRestored(formStore.hasDraft);
+            }
+        } catch { /* start blank */ }
+        return reaction(() => formStore.hasDraft ? JSON.stringify(formStore.draft) : null, draft => {
+            try {
+                if (draft) localStorage.setItem(draftKey, draft);
+                else localStorage.removeItem(draftKey);
+            } catch { /* page-only */ }
+        });
+    }, [formStore, draftKey]);
+    const forgetDraft = () => { try { localStorage.removeItem(draftKey); } catch { /* nothing was saved */ } };
 
     const sections = [
         Boolean(formStore.name.trim()),
@@ -32,7 +53,11 @@ const HomeContent = observer(({ year }: { year: number }) => {
             <label className="mb-1.5 block text-sm font-bold" htmlFor="pick-progress">{done} of {sections.length} sections done</label>
             <progress id="pick-progress" className="pool-progress" value={done} max={sections.length} />
         </div>
-        <EntryForm year={year} questions={questions} onSaved={setReceipt} />
+        {restored && <div className="board-panel mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p role="status" className="min-w-0 flex-1 basis-56">These are the unfinished picks saved on this device.</p>
+            <button type="button" className="board-button" onClick={() => { forgetDraft(); window.location.reload(); }}>Start over</button>
+        </div>}
+        <EntryForm year={year} questions={questions} onSaved={saved => { forgetDraft(); setReceipt(saved); }} />
     </main>;
 });
 

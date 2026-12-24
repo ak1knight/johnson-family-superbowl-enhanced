@@ -101,50 +101,62 @@ export function scorePair(prediction: Prediction | null, season: Season, period:
     return a == null || b == null ? null : [a, b];
 }
 
-export function scoreDistance(prediction: Prediction, actual: Prediction | null, season: Season, period: PeriodName): number | null {
-    const p = scorePair(prediction, season, period);
-    const a = scorePair(actual, season, period);
-    return p && a ? Math.abs(p[0] - a[0]) + Math.abs(p[1] - a[1]) : null;
-}
-
 export function isSettled(snapshot: Snapshot, category: Category): boolean {
     return snapshot.results !== null && snapshot.settled.includes(category);
 }
 
+// Null while the host hasn't confirmed a result, or what they confirmed is missing or malformed.
+export function confirmedScore(snapshot: Snapshot, season: Season, period: PeriodName): [number, number] | null {
+    return isSettled(snapshot, `score:${period}`) ? scorePair(snapshot.results, season, period) : null;
+}
+
+export function confirmedTiebreaker(snapshot: Snapshot, period: PeriodName): number | null {
+    return isSettled(snapshot, `tiebreaker:${period}`) ? snapshot.results?.tiebreakers[period] ?? null : null;
+}
+
 // The period the room cares about right now: the latest one with a confirmed, usable score.
 export function latestPeriod(snapshot: Snapshot, season: Season): PeriodName {
-    return [...periodNames].reverse().find(p => isSettled(snapshot, `score:${p}`) && scorePair(snapshot.results, season, p)) ?? 'Quarter 1';
+    return [...periodNames].reverse().find(p => confirmedScore(snapshot, season, p)) ?? 'Quarter 1';
 }
 
 export type DistanceOutcome = { distance: number | null; closest: boolean; winner: boolean; rank: number | null; pending: boolean };
+const pendingOutcome: DistanceOutcome = { distance: null, closest: false, winner: false, rank: null, pending: true };
+
+// Every contest here is "closest wins". Ties share the win, and a missing prediction can't win.
+const isLowest = (distance: number | null, all: (number | null)[]) => distance !== null && all.every(other => other === null || distance <= other);
+
 export function scoreOutcome(snapshot: Snapshot, season: Season, entry: BoardEntry, period: PeriodName): DistanceOutcome {
-    const pending = !isSettled(snapshot, `score:${period}`) || scorePair(snapshot.results, season, period) === null;
-    const distance = pending ? null : scoreDistance(entry.prediction, snapshot.results, season, period);
-    const distances = snapshot.entries.map(e => scoreDistance(e.prediction, snapshot.results, season, period)).filter((d): d is number => d !== null);
-    const ranks = [...new Set(distances)].sort((a, b) => a - b);
-    const closest = distance !== null && distance === ranks[0];
-    const hasTiebreaker = Boolean(season.tiebreakers[period]);
-    const tiePending = hasTiebreaker && (!isSettled(snapshot, `tiebreaker:${period}`) || snapshot.results?.tiebreakers[period] == null);
-    const tieDistance = difference(entry.prediction.tiebreakers[period], snapshot.results?.tiebreakers[period]);
-    const tieDistances = snapshot.entries
-        .filter(e => scoreDistance(e.prediction, snapshot.results, season, period) === ranks[0])
-        .map(e => difference(e.prediction.tiebreakers[period], snapshot.results?.tiebreakers[period]))
-        .filter((d): d is number => d !== null);
+    const actual = confirmedScore(snapshot, season, period);
+    if (!actual) return pendingOutcome;
+    const missedBy = ({ prediction }: BoardEntry) => {
+        const pick = scorePair(prediction, season, period);
+        return pick && Math.abs(pick[0] - actual[0]) + Math.abs(pick[1] - actual[1]);
+    };
+    const distance = missedBy(entry);
+    const distances = snapshot.entries.map(missedBy);
+    const closest = isLowest(distance, distances);
+
+    // Only the closest entries go to the tiebreaker, and nobody wins until it's confirmed.
+    const actualTiebreaker = confirmedTiebreaker(snapshot, period);
+    const tiebreakerMissedBy = ({ prediction }: BoardEntry) => difference(prediction.tiebreakers[period], actualTiebreaker);
+    const wonTiebreaker = () => isLowest(tiebreakerMissedBy(entry), snapshot.entries.filter((_, i) => distances[i] === distance).map(tiebreakerMissedBy));
+
+    // Final only: 1 to 3, counting each distinct distance once.
+    const rank = distance === null ? null : 1 + new Set(distances.filter(d => d !== null && d < distance)).size;
     return {
-        distance, closest, pending,
-        winner: closest && (!hasTiebreaker || (!tiePending && tieDistance !== null && tieDistance === Math.min(...tieDistances))),
-        rank: period === 'Final' && distance !== null && ranks.indexOf(distance) < 3 ? ranks.indexOf(distance) + 1 : null,
+        distance, closest, pending: false,
+        winner: closest && (!season.tiebreakers[period] || wonTiebreaker()),
+        rank: period === 'Final' && rank !== null && rank <= 3 ? rank : null,
     };
 }
 
 export function scalarOutcome(snapshot: Snapshot, entry: BoardEntry, category: 'anthem' | `yards:${string}`): DistanceOutcome {
-    const value = (prediction: Prediction | null) => category === 'anthem' ? prediction?.anthem : prediction?.yards[category.slice(6)];
-    const actual = value(snapshot.results);
-    const pending = !isSettled(snapshot, category) || actual == null;
-    const distance = pending ? null : difference(value(entry.prediction), actual);
-    const distances = snapshot.entries.map(e => difference(value(e.prediction), actual)).filter((d): d is number => d !== null);
-    const winner = distance !== null && distance === Math.min(...distances);
-    return { distance, pending, winner, closest: winner, rank: null };
+    const value = (prediction: Prediction | null) => category === 'anthem' ? prediction?.anthem : prediction?.yards[category.slice('yards:'.length)];
+    const actual = isSettled(snapshot, category) ? value(snapshot.results) : null;
+    if (actual == null) return pendingOutcome;
+    const distance = difference(value(entry.prediction), actual);
+    const winner = isLowest(distance, snapshot.entries.map(e => difference(value(e.prediction), actual)));
+    return { distance, closest: winner, winner, rank: null, pending: false };
 }
 
 export type PropOutcome = { status: 'Pending' | 'Correct' | 'Missed' | 'Missing prediction'; predicted: string | null; actual: string | null; points: number };

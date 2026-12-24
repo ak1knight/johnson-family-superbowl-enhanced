@@ -1,7 +1,7 @@
 'use client';
 
 import { periodNames, type PeriodName } from '../../data/formdata';
-import { difference, isSettled, propOutcome, propTotals, scalarOutcome, scoreOutcome, scorePair, shortId, type BoardEntry, type DistanceOutcome, type Snapshot } from '../../data/scoring';
+import { confirmedScore, confirmedTiebreaker, difference, propOutcome, propTotals, scalarOutcome, scoreOutcome, scorePair, shortId, type BoardEntry, type DistanceOutcome, type Snapshot } from '../../data/scoring';
 import type { Season } from '../../data/seasons';
 import { PlayerName } from './pool/CardboardBoard';
 
@@ -18,7 +18,7 @@ export function outcomeText(outcome: DistanceOutcome) {
 // "3 off for the Oaks, 0 for the Pines": how a combined distance was reached.
 function distanceParts(snapshot: Snapshot, season: Season, entry: BoardEntry, period: PeriodName) {
     const pick = scorePair(entry.prediction, season, period);
-    const actual = scorePair(snapshot.results, season, period);
+    const actual = confirmedScore(snapshot, season, period);
     return pick && actual ? `${Math.abs(pick[0] - actual[0])} off for the ${season.teams[0].name}, ${Math.abs(pick[1] - actual[1])} for the ${season.teams[1].name}.` : null;
 }
 
@@ -66,17 +66,18 @@ export function PicksBreakdown({ season, snapshot, selected }: { season: Season;
         <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             {periodNames.map(period => {
                 const outcome = scoreOutcome(snapshot, season, selected, period);
+                const actual = confirmedScore(snapshot, season, period);
                 const tie = season.tiebreakers[period];
-                const actualTie = isSettled(snapshot, `tiebreaker:${period}`) ? snapshot.results?.tiebreakers[period] : undefined;
+                const actualTie = confirmedTiebreaker(snapshot, period);
                 const tieDistance = difference(selected.prediction.tiebreakers[period], actualTie);
                 const parts = !outcome.pending && outcome.distance ? distanceParts(snapshot, season, selected, period) : null;
                 return <div key={period}>
                     <h3 className="font-bold">{period}</h3>
                     <dl className="pool-rows">
                         <div><dt>Picked</dt><dd>{pairText(scorePair(selected.prediction, season, period))}</dd></div>
-                        <div><dt>Actual</dt><dd>{outcome.pending ? 'Pending' : pairText(scorePair(snapshot.results, season, period))}</dd></div>
+                        <div><dt>Actual</dt><dd>{actual ? pairText(actual) : 'Pending'}</dd></div>
                         <div><dt>Result</dt><dd className={outcome.winner || outcome.rank ? 'confirmed-result' : ''}>{outcomeText(outcome)}</dd></div>
-                        {tie && <div><dt>{tie}</dt><dd>{selected.prediction.tiebreakers[period] ?? 'Missing prediction'}<span className="pool-muted block text-sm font-normal">{actualTie == null ? 'Actual pending' : `${actualTie} actual${tieDistance !== null ? `, ${tieDistance} off` : ''}`}</span></dd></div>}
+                        {tie && <div><dt>{tie}</dt><dd>{selected.prediction.tiebreakers[period] ?? 'Missing prediction'}<span className="pool-muted block text-sm font-normal">{actualTie === null ? 'Actual pending' : `${actualTie} actual${tieDistance !== null ? `, ${tieDistance} off` : ''}`}</span></dd></div>}
                     </dl>
                     {parts && <p className="pool-muted text-sm">{parts}</p>}
                 </div>;
